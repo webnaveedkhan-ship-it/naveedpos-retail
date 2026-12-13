@@ -9,6 +9,14 @@ const { normalizeBusinessType } = require('../config/businessModules');
 
 const isMemoryMode = () => Boolean(global.useMemoryStore || !mongoose.connection || mongoose.connection.readyState !== 1);
 
+const normalizePricingTier = (tier) => {
+  const val = String(tier || 'WHOLESALE').trim().toUpperCase();
+  if (['WHOLESALE', 'RETAIL', 'STANDARD', 'PREMIUM', 'BULK', 'CUSTOM'].includes(val)) {
+    return val;
+  }
+  return 'WHOLESALE';
+};
+
 const generateOrderNumber = () => {
   const dateStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
   const rand = Math.floor(1000 + Math.random() * 9000);
@@ -314,11 +322,12 @@ const createOrder = async (req, res, next) => {
 
       // Process Khata Ledger entry if applicable
       if (isKhataSale && khataCustomer) {
-        previousDebt = khataCustomer.totalDebt;
+        previousDebt = Number(khataCustomer.totalDebt || 0);
         balanceAfter = Number((previousDebt + khataAmount).toFixed(2));
         khataCustomer.totalDebt = balanceAfter;
 
         khataCustomer.transactions = khataCustomer.transactions || [];
+        const splitPaidNow = Math.max(0, Number((effectiveGrandTotal - khataAmount).toFixed(2)));
         khataCustomer.transactions.unshift({
           _id: `tx_${Date.now()}`,
           type: 'UDHAR_GIVEN',
@@ -326,7 +335,10 @@ const createOrder = async (req, res, next) => {
           balanceAfter,
           orderId: `ord_${Date.now()}`,
           orderNumber,
-          notes: `POS Udhar Sale (${items.length} items)`,
+          notes:
+            normalizedPaymentMethod === 'SPLIT'
+              ? `Split Sale (Bill: Rs. ${effectiveGrandTotal.toLocaleString()}, Paid Now: Rs. ${splitPaidNow.toLocaleString()}, Khata: Rs. ${khataAmount.toLocaleString()})`
+              : `POS Udhar Sale (${items.length} items)`,
           date: new Date(),
           recordedBy: req.user._id,
           recordedByName: req.user.name,
@@ -390,7 +402,7 @@ const createOrder = async (req, res, next) => {
           tabletsPerStrip: Number(i.tabletsPerStrip || 1),
           maxDiscountPercent: Number(i.maxDiscountPercent || 0),
           piecesPerCarton: Number(i.piecesPerCarton || i.cartonSize || 1),
-          pricingTier: (i.pricingTier || req.body.pricingTier || 'WHOLESALE').toString().toUpperCase(),
+          pricingTier: normalizePricingTier(i.pricingTier || req.body.pricingTier || pricingTier),
         })),
         subtotal: computedSubtotal,
         taxRate: 0, // Zero Sales Tax
@@ -419,7 +431,7 @@ const createOrder = async (req, res, next) => {
         routeArea: (req.body.routeArea || routeArea || customer?.routeArea || (khataCustomer ? khataCustomer.routeArea : '') || '').toString().trim(),
         shopName: (req.body.shopName || shopName || customer?.shopName || (khataCustomer ? khataCustomer.shopName : '') || '').toString().trim(),
         partyName: (req.body.partyName || partyName || customer?.name || '').toString().trim(),
-        pricingTier: (req.body.pricingTier || pricingTier || 'WHOLESALE').toString().toUpperCase(),
+        pricingTier: normalizePricingTier(req.body.pricingTier || pricingTier),
         moduleMetadata:
           req.body.moduleMetadata && typeof req.body.moduleMetadata === 'object'
             ? req.body.moduleMetadata
@@ -591,7 +603,7 @@ const createOrder = async (req, res, next) => {
         stripsPerBox: Number(i.stripsPerBox || 1),
         tabletsPerStrip: Number(i.tabletsPerStrip || 1),
         piecesPerCarton: Number(i.piecesPerCarton || i.cartonSize || 1),
-        pricingTier: (i.pricingTier || req.body.pricingTier || pricingTier || 'WHOLESALE').toString().toUpperCase(),
+        pricingTier: normalizePricingTier(i.pricingTier || req.body.pricingTier || pricingTier),
         maxDiscountPercent: Number(i.maxDiscountPercent || 0),
       })),
       subtotal: computedSubtotal,
@@ -618,7 +630,7 @@ const createOrder = async (req, res, next) => {
       routeArea: (routeArea || req.body.routeArea || khataCustomer?.routeArea || '').toString().trim(),
       shopName: (shopName || req.body.shopName || khataCustomer?.shopName || '').toString().trim(),
       partyName: (partyName || req.body.partyName || customer?.name || khataCustomer?.name || '').toString().trim(),
-      pricingTier: (pricingTier || req.body.pricingTier || 'WHOLESALE').toString().toUpperCase(),
+      pricingTier: normalizePricingTier(pricingTier || req.body.pricingTier),
       moduleMetadata:
         req.body.moduleMetadata && typeof req.body.moduleMetadata === 'object'
           ? req.body.moduleMetadata
@@ -635,23 +647,30 @@ const createOrder = async (req, res, next) => {
 
     // Update Customer Khata if Udhar
     if (isKhataSale && khataCustomer) {
-      previousDebt = khataCustomer.totalDebt;
+      previousDebt = Number(khataCustomer.totalDebt || 0);
       balanceAfter = Number((previousDebt + khataAmount).toFixed(2));
 
       khataCustomer.totalDebt = balanceAfter;
       khataCustomer.transactions = khataCustomer.transactions || [];
+      const splitPaidNow = Math.max(0, Number((effectiveGrandTotal - khataAmount).toFixed(2)));
       khataCustomer.transactions.unshift({
         type: 'UDHAR_GIVEN',
         amount: khataAmount,
         balanceAfter,
         orderId: order._id,
         orderNumber,
-        notes: `POS Udhar Sale (${items.length} items)`,
+        notes:
+          normalizedPaymentMethod === 'SPLIT'
+            ? `Split Sale (Bill: Rs. ${effectiveGrandTotal.toLocaleString()}, Paid Now: Rs. ${splitPaidNow.toLocaleString()}, Khata: Rs. ${khataAmount.toLocaleString()})`
+            : `POS Udhar Sale (${items.length} items)`,
         date: new Date(),
         recordedBy: req.user._id,
         recordedByName: req.user.name,
       });
 
+      if (typeof khataCustomer.markModified === 'function') {
+        khataCustomer.markModified('transactions');
+      }
       await khataCustomer.save();
 
       // Snapshot debt values on order

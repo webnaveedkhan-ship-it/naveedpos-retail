@@ -83,14 +83,28 @@ const ExpensesPage = () => {
 
       const res = await expenseService.getExpenses(params);
       if (res.data.success) {
-        setExpenses(res.data.expenses || []);
-        setSummary(res.data.summary || {
-          totalAmount: 0,
-          count: 0,
-          cashAmount: 0,
-          bankAmount: 0,
-          categoryBreakdown: {},
-        });
+        const fetchedList = Array.isArray(res.data.expenses) ? res.data.expenses : [];
+        setExpenses(fetchedList);
+        const computed = fetchedList.reduce(
+          (acc, exp) => {
+            const amt = Number(exp.amount || 0);
+            acc.totalAmount += amt;
+            acc.count += 1;
+            const pm = String(exp.paymentMethod || 'Cash').toLowerCase();
+            if (pm === 'cash') acc.cashAmount += amt;
+            else acc.bankAmount += amt;
+            const cat = exp.category || 'Miscellaneous';
+            acc.categoryBreakdown[cat] = (acc.categoryBreakdown[cat] || 0) + amt;
+            return acc;
+          },
+          { totalAmount: 0, count: 0, cashAmount: 0, bankAmount: 0, categoryBreakdown: {} }
+        );
+        const srvSummary = res.data.summary;
+        const hasValidServerSummary =
+          srvSummary &&
+          typeof srvSummary.totalAmount === 'number' &&
+          (srvSummary.count > 0 || fetchedList.length === 0);
+        setSummary(hasValidServerSummary ? srvSummary : computed);
       }
     } catch (err) {
       console.error('Failed to fetch expenses:', err);
@@ -190,12 +204,12 @@ const ExpensesPage = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex-1 p-3 sm:p-6 pb-20 sm:pb-6 overflow-y-auto overflow-x-hidden min-w-0 bg-slate-50 dark:bg-slate-950 space-y-5">
       {/* Top Header & Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               Store Expense Manager
             </h1>
             <span className="px-2 py-0.5 text-[10px] font-bold bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400 rounded-full">
@@ -207,30 +221,30 @@ const ExpensesPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center space-x-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={exportCSV}
             disabled={expenses.length === 0}
-            className="px-3 py-2 text-xs font-semibold rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition flex items-center space-x-1.5 disabled:opacity-40"
+            className="px-3 py-2 text-xs font-semibold rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition flex items-center space-x-1.5 disabled:opacity-40 min-h-[38px]"
           >
             <Download className="w-4 h-4" />
-            <span className="hidden sm:inline">Export CSV</span>
+            <span>Export CSV</span>
           </button>
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-3 py-2 text-xs font-semibold rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition flex items-center space-x-1.5"
+            className="px-3 py-2 text-xs font-semibold rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition flex items-center space-x-1.5 min-h-[38px]"
           >
             <Printer className="w-4 h-4" />
-            <span className="hidden sm:inline">Print Log</span>
+            <span>Print</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition flex items-center space-x-1.5"
+            className="flex-1 sm:flex-initial justify-center px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition flex items-center space-x-1.5 min-h-[38px]"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Log Expense</span>
@@ -239,7 +253,7 @@ const ExpensesPage = () => {
       </div>
 
       {/* Period Selector */}
-      <div className="flex justify-end">
+      <div className="flex justify-start sm:justify-end overflow-x-auto no-scrollbar">
         <PeriodSelector
           activePeriod={activePeriod}
           onPeriodChange={handlePeriodChange}
@@ -323,9 +337,73 @@ const ExpensesPage = () => {
         </div>
       </div>
 
-      {/* Expenses Table */}
+      {/* Expenses Responsive Mobile Cards + Desktop Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
+        {/* Mobile Card Stream (< md) */}
+        <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          {loading ? (
+            <div className="py-10 text-center text-xs text-slate-400">
+              <div className="w-6 h-6 border-2 border-rose-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+              Loading expenses...
+            </div>
+          ) : expenses.length === 0 ? (
+            <div className="py-10 px-4 text-center text-xs text-slate-400">
+              <Receipt className="w-9 h-9 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
+              <p className="font-semibold">No expenses recorded for this period.</p>
+            </div>
+          ) : (
+            expenses.map((exp) => {
+              const catMeta = CATEGORIES.find((c) => c.id === exp.category) || {
+                color: 'text-slate-600 bg-slate-100 dark:bg-slate-800 dark:text-slate-300',
+              };
+              return (
+                <div key={exp._id} className="p-3.5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                        {exp.title}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span>
+                          {new Date(exp.date).toLocaleDateString('en-PK', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </span>
+                        <span>•</span>
+                        <span>{exp.paymentMethod || 'Cash'}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <span className="font-black text-sm text-rose-600 dark:text-rose-400">
+                        {formatCurrency(exp.amount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteExpense(exp._id, exp.title)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        title="Delete Expense"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`inline-block px-2 py-0.5 rounded-lg text-[10px] font-bold ${catMeta.color}`}>
+                      {exp.category}
+                    </span>
+                    {exp.notes && (
+                      <span className="text-[11px] text-slate-400 truncate">{exp.notes}</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
               <tr>

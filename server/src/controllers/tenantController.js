@@ -612,7 +612,7 @@ const getMyTenantBilling = async (req, res, next) => {
       tenant = await Tenant.findById(tenantId);
       if (!tenant) return res.status(404).json({ success: false, message: 'Tenant not found' });
 
-      payments = await SubscriptionPayment.find({ tenantId }).sort({ createdAt: -1 });
+      payments = await SubscriptionPayment.find({ tenantId: tenant._id }).sort({ createdAt: -1 });
     }
 
     const now = new Date();
@@ -686,7 +686,13 @@ const getOfficialPaymentAccounts = async (req, res, next) => {
 // @access  Private (STORE_ADMIN)
 const submitSubscriptionPayment = async (req, res, next) => {
   try {
-    const tenantId = req.user.tenantId;
+    const tenantId = req.user?.tenantId || req.headers?.['x-tenant-id'];
+    if (!tenantId) {
+      return res.status(403).json({
+        success: false,
+        message: 'No store tenant associated with this account.',
+      });
+    }
     const rawAmount = req.body.amount || req.body.amountPaid;
     const billingCycle = req.body.billingCycle || req.body.cycle || 'monthly';
     const paymentMethod = req.body.paymentMethod || req.body.method || 'JAZZCASH';
@@ -711,12 +717,26 @@ const submitSubscriptionPayment = async (req, res, next) => {
       ''
     ).trim();
 
-    if (uploadedFile) {
-      const uploaded = await uploadToCloud(uploadedFile.buffer, uploadedFile.originalname, uploadedFile.mimetype, 'receipts');
-      finalReceiptUrl = uploaded.url;
+    if (uploadedFile && uploadedFile.buffer) {
+      try {
+        const uploaded = await uploadToCloud(
+          uploadedFile.buffer,
+          uploadedFile.originalname,
+          uploadedFile.mimetype,
+          'receipts'
+        );
+        finalReceiptUrl = uploaded.url || finalReceiptUrl;
+      } catch (uploadErr) {
+        console.warn('Receipt cloud upload fallback:', uploadErr.message);
+        finalReceiptUrl = `data:${uploadedFile.mimetype || 'image/jpeg'};base64,${uploadedFile.buffer.toString('base64')}`;
+      }
     } else if (finalReceiptUrl.startsWith('data:image')) {
-      const uploaded = await uploadToCloud(finalReceiptUrl, 'pasted_receipt.png', 'image/png', 'receipts');
-      finalReceiptUrl = uploaded.url;
+      try {
+        const uploaded = await uploadToCloud(finalReceiptUrl, 'pasted_receipt.png', 'image/png', 'receipts');
+        finalReceiptUrl = uploaded.url || finalReceiptUrl;
+      } catch (uploadErr) {
+        console.warn('Pasted receipt upload fallback:', uploadErr.message);
+      }
     }
 
     let tenantName = 'Retail Store';

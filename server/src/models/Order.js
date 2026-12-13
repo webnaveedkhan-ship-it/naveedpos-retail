@@ -104,7 +104,7 @@ const orderItemSchema = new mongoose.Schema({
   },
   pricingTier: {
     type: String,
-    enum: ['WHOLESALE', 'RETAIL'],
+    enum: ['WHOLESALE', 'RETAIL', 'STANDARD', 'PREMIUM', 'BULK', 'CUSTOM'],
     default: 'WHOLESALE',
   },
 });
@@ -362,7 +362,7 @@ const orderSchema = new mongoose.Schema(
     },
     pricingTier: {
       type: String,
-      enum: ['WHOLESALE', 'RETAIL'],
+      enum: ['WHOLESALE', 'RETAIL', 'STANDARD', 'PREMIUM', 'BULK', 'CUSTOM'],
       default: 'WHOLESALE',
     },
     moduleMetadata: {

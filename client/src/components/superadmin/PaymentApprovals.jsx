@@ -7,6 +7,7 @@ import {
   Copy,
   MessageSquare,
   Calendar,
+  Search,
 } from 'lucide-react';
 
 const formatNumber = (val) => Number(val ?? 0).toLocaleString('en-PK');
@@ -43,6 +44,8 @@ const PaymentApprovals = ({
   onOpenLightbox,
 }) => {
   const [copiedTid, setCopiedTid] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [processingId, setProcessingId] = useState('');
 
   const handleCopyTid = (tid) => {
     if (!tid) return;
@@ -51,11 +54,34 @@ const PaymentApprovals = ({
     setTimeout(() => setCopiedTid(''), 2000);
   };
 
-  // Client-side guard filter (keeps UI responsive immediately alongside backend filters)
+  const handleQuickApprove = async (paymentId) => {
+    if (!onApprovePayment || processingId === paymentId) return;
+    setProcessingId(paymentId);
+    try {
+      await onApprovePayment(paymentId);
+    } finally {
+      setProcessingId('');
+    }
+  };
+
+  const statusCounts = useMemo(() => {
+    const raw = Array.isArray(payments) ? payments : [];
+    const counts = { pending: 0, approved: 0, rejected: 0, all: raw.length };
+    raw.forEach((p) => {
+      const st = String(p?.status || 'pending').toLowerCase();
+      if (st === 'pending') counts.pending++;
+      else if (st === 'approved') counts.approved++;
+      else if (st === 'rejected') counts.rejected++;
+    });
+    return counts;
+  }, [payments]);
+
+  // Client-side instant filter (zero network lag, zero blocking spinners)
   const visiblePayments = useMemo(() => {
     const raw = Array.isArray(payments) ? payments : [];
     const statusTarget = String(paymentStatusFilter || 'all').toLowerCase();
     const periodTarget = String(paymentPeriodFilter || 'all').toLowerCase();
+    const q = searchQuery.trim().toLowerCase();
 
     let start = null;
     if (periodTarget !== 'all') {
@@ -83,9 +109,29 @@ const PaymentApprovals = ({
         const d = new Date(p.createdAt || p.reviewedAt || 0);
         if (isNaN(d.getTime()) || d < start) return false;
       }
+      if (q) {
+        const haystack = [
+          p.tenantName,
+          p.storeName,
+          p.ownerEmail,
+          p.tenantPhone,
+          p.transactionId,
+          p.transactionReference,
+          p.referenceNumber,
+          p.tid,
+          p.paymentMethod,
+          p.plan,
+          p.requestedPlan,
+          p.planTier,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
       return true;
     });
-  }, [payments, paymentStatusFilter, paymentPeriodFilter]);
+  }, [payments, paymentStatusFilter, paymentPeriodFilter, searchQuery]);
 
   const emptyHeading =
     paymentStatusFilter === 'pending'
@@ -119,50 +165,87 @@ const PaymentApprovals = ({
             </p>
           </div>
 
-          {/* Status Filter Pills */}
+          {/* Status Filter Pills with Live Counts */}
           <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700/60 self-start lg:self-auto">
             {STATUS_OPTIONS.map((st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => setPaymentStatusFilter?.(st)}
-                className={`px-3 py-1.5 text-xs font-bold rounded-lg capitalize transition ${
+                className={`px-3 py-1.5 text-xs font-bold rounded-lg capitalize transition flex items-center gap-1.5 ${
                   paymentStatusFilter === st
                     ? 'bg-brand-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {st}
+                <span>{st}</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-black ${
+                    paymentStatusFilter === st
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  {statusCounts[st] ?? 0}
+                </span>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Timeframe Filter Bar (Today / Weekly / Monthly / Yearly / All Time) */}
-        {setPaymentPeriodFilter && (
-          <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-              <Calendar className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
-              <span>Period Filter:</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200 dark:border-slate-700/60">
-              {PERIOD_OPTIONS.map((opt) => (
+        {/* Fast Search + Timeframe Filter Bar */}
+        <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="relative w-full sm:w-72">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search store, TID, method, plan..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-14 py-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-500"
+            />
+            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              {searchQuery && (
                 <button
-                  key={opt.id}
                   type="button"
-                  onClick={() => setPaymentPeriodFilter(opt.id)}
-                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition ${
-                    paymentPeriodFilter === opt.id
-                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
+                  onClick={() => setSearchQuery('')}
+                  className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  title="Clear search"
                 >
-                  {opt.label}
+                  <X className="w-3.5 h-3.5" />
                 </button>
-              ))}
+              )}
+              <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400">
+                {visiblePayments.length}
+              </span>
             </div>
           </div>
-        )}
+
+          {setPaymentPeriodFilter && (
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <Calendar className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+                <span className="hidden md:inline">Period:</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                {PERIOD_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPaymentPeriodFilter(opt.id)}
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition ${
+                      paymentPeriodFilter === opt.id
+                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Receipts View: Mobile Touch Cards (< md) + Desktop Table (md:) */}
@@ -178,7 +261,7 @@ const PaymentApprovals = ({
           ) : (
             visiblePayments.map((p) => {
               const tid = p.transactionId || p.transactionReference || p.referenceNumber || p.tid || '';
-              const proofImg = p.receiptImageUrl || p.receiptUrl || '';
+              const proofImg = p.receiptImageUrl || p.receiptUrl || p.receiptImage || p.proofUrl || p.screenshot || '';
               const statusLower = String(p.status || 'pending').toLowerCase();
 
               return (
@@ -288,11 +371,12 @@ const PaymentApprovals = ({
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => onApprovePayment?.(p._id)}
-                        className="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black shadow-sm transition flex items-center justify-center space-x-1.5 min-tap active:scale-[0.98]"
+                        onClick={() => handleQuickApprove(p._id)}
+                        disabled={processingId === p._id}
+                        className="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white rounded-xl text-xs font-black shadow-sm transition flex items-center justify-center space-x-1.5 min-tap active:scale-[0.98]"
                       >
                         <Check className="w-4 h-4" />
-                        <span>Approve (+30d)</span>
+                        <span>{processingId === p._id ? 'Approving...' : 'Approve (+30d)'}</span>
                       </button>
 
                       <button
@@ -340,7 +424,7 @@ const PaymentApprovals = ({
               ) : (
                 visiblePayments.map((p) => {
                   const tid = p.transactionId || p.transactionReference || p.referenceNumber || p.tid || '';
-                  const proofImg = p.receiptImageUrl || p.receiptUrl || '';
+                  const proofImg = p.receiptImageUrl || p.receiptUrl || p.receiptImage || p.proofUrl || p.screenshot || '';
                   const statusLower = String(p.status || 'pending').toLowerCase();
 
                   return (
@@ -458,12 +542,13 @@ const PaymentApprovals = ({
                           <div className="flex items-center justify-end space-x-1.5">
                             <button
                               type="button"
-                              onClick={() => onApprovePayment?.(p._id)}
-                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold shadow-xs transition flex items-center space-x-1"
+                              onClick={() => handleQuickApprove(p._id)}
+                              disabled={processingId === p._id}
+                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white rounded-lg text-xs font-bold shadow-xs transition flex items-center space-x-1"
                               title="Approve Payment & Shift Expiry +30 Days"
                             >
                               <Check className="w-3.5 h-3.5" />
-                              <span>Approve</span>
+                              <span>{processingId === p._id ? 'Approving...' : 'Approve'}</span>
                             </button>
 
                             <button

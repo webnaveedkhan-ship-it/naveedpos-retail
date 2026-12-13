@@ -44,210 +44,49 @@ import {
 } from '../utils/paymentAccounts';
 
 const MODULE_PLANS_DATA = {
-  FOOTWEAR: {
-    id: 'FOOTWEAR',
-    title: 'Footwear & Shoe Mart Plans',
-    urdu: 'جوتے، سینڈلز اور چپل اسٹور کے لیے خصوصی پیکجز',
-    icon: '👟',
-    plans: [
-      {
-        id: 'footwear_starter',
-        name: 'Footwear Single Outlet',
-        urdu: 'جوتے سنگل شاپ پیکج',
-        tagline: 'Ideal for small shoe shops, chappal stalls & bazaar counters',
-        monthlyPrice: 1800,
-        yearlyPrice: 18000,
-        badge: 'Starter',
-        borderClass: 'border-amber-500/40',
-        headerBg: 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200',
-        features: [
-          { text: 'Pakistani Sizes 6 to 11 Matrix Run', included: true },
-          { text: 'Max 600 Shoe Models & Pairs', included: true },
-          { text: 'Single POS Counter Billing & Thermal Slip', included: true },
-          { text: 'Shoe Box Barcode Sticker Generator', included: true },
-          { text: '1-Click WhatsApp Shoe Sale Bill', included: true },
-          { text: 'Broken Size Run Auto-Alerts', included: false },
-          { text: 'Brand Turnover Analytics (Bata/Service)', included: false },
-          { text: 'Multi-Branch Inventory Sync', included: false },
-        ],
-      },
-      {
-        id: 'footwear_pro',
-        name: 'Shoe Mart & Boutique Pro',
-        urdu: 'شو مارٹ اور بوٹیک پرو',
-        tagline: 'High-volume footwear showrooms, malls, and brand retailers',
-        monthlyPrice: 3500,
-        yearlyPrice: 35000,
-        badge: 'Most Popular',
-        popular: true,
-        borderClass: 'border-amber-500 shadow-lg shadow-amber-500/10 ring-2 ring-amber-500/20',
-        headerBg: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
-        features: [
-          { text: 'Pakistani Sizes 6 to 11 Matrix Run', included: true },
-          { text: 'Max 3,000 Shoe Models & Pairs', included: true },
-          { text: 'Broken Size Run Auto-Alerts (Critical 7, 8, 9)', included: true },
-          { text: 'Brand Turnover Analytics (Bata, Service, Peshawari Kheri)', included: true },
-          { text: 'Shoe Box Barcodes + Shoe Exchange / Return Slip', included: true },
-          { text: 'Day-End Cash Drawer (Sham ka Hisaab)', included: true },
-          { text: 'Customer Khata Udhar Book with WhatsApp Reminders', included: true },
-          { text: 'Multi-Branch Inventory Sync', included: false },
-        ],
-      },
-      {
-        id: 'footwear_enterprise',
-        name: 'Footwear Chain & Factory',
-        urdu: 'جوتے ہول سیل اور فیکٹری چین',
-        tagline: 'Shoe factories, wholesale carton distributors & showroom chains',
-        monthlyPrice: 6200,
-        yearlyPrice: 62000,
-        badge: 'Enterprise',
-        borderClass: 'border-amber-600 shadow-xl shadow-amber-500/20',
-        headerBg: 'bg-amber-600/10 text-amber-600 dark:text-amber-400',
-        features: [
-          { text: 'Unlimited Shoe Models & Pairs', included: true },
-          { text: 'Wholesale Carton-to-Pair Unboxing Multipliers', included: true },
-          { text: 'Broken Size Watchdog with Automatic Reordering', included: true },
-          { text: 'Multi-Counter & Multi-Branch Cloud Sync', included: true },
-          { text: 'Master Factory Khata & Supplier Payables', included: true },
-          { text: 'Full Automated Database Backup & JSON Download', included: true },
-          { text: 'Priority Super Admin VIP Support 24/7', included: true },
-        ],
-      },
-    ],
-  },
-  GARMENTS: {
-    id: 'GARMENTS',
-    title: 'Garments & Boutique Plans',
-    urdu: 'گارمنٹس، بوتیک اور شلوار قمیض کے لیے پیکجز',
-    icon: '👕',
-    plans: [
-      {
-        id: 'garments_starter',
-        name: 'Single Boutique',
-        urdu: 'سنگل بوتیک پیکج',
-        tagline: 'Neighborhood ladies boutique, tailor shop, or kurta kiosk',
-        monthlyPrice: 2000,
-        yearlyPrice: 20000,
-        badge: 'Boutique Tier',
-        borderClass: 'border-blue-500/40',
-        headerBg: 'bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200',
-        features: [
-          { text: 'Apparel Sizes S, M, L, XL, XXL Run Matrix', included: true },
-          { text: 'Boutique Clothing Hang-Tag Barcode Printing', included: true },
-          { text: 'Max 800 Garment Items & Suits', included: true },
-          { text: 'WhatsApp Digital Bill & Fitting Notes', included: true },
-          { text: 'Customer Khata Udhar Book', included: true },
-          { text: 'Alteration & Tailoring Workshop Queue', included: false },
-          { text: 'Seasonal Collection Margin Analytics', included: false },
-          { text: 'Designer Consignment Management', included: false },
-        ],
-      },
-      {
-        id: 'garments_pro',
-        name: 'Fashion Outlet & Tailoring Pro',
-        urdu: 'فیشن آؤٹ لیٹ اور ٹیلرنگ ماسٹر',
-        tagline: 'Busy apparel stores, lawn centers & bridal boutiques',
-        monthlyPrice: 3800,
-        yearlyPrice: 38000,
-        badge: 'Most Popular',
-        popular: true,
-        borderClass: 'border-blue-500 shadow-lg shadow-blue-500/10 ring-2 ring-blue-500/20',
-        headerBg: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
-        features: [
-          { text: 'Apparel Sizes S to XXL Matrix + Color Variants', included: true },
-          { text: 'Alteration & Tailoring Queue with Pickup Date Alerts', included: true },
-          { text: 'Seasonal Lawn 3pc, Shawls & Kurta Collection Tracker', included: true },
-          { text: 'Custom Clothing Hang-Tags with Wash Care & SKU', included: true },
-          { text: 'WhatsApp Fitting Ready & Due Balance Alerts', included: true },
-          { text: 'Day-End Cash Drawer (Sham ka Hisaab)', included: true },
-          { text: 'Store Expense & Fabric Purchase Ledger', included: true },
-          { text: 'Designer Consignment Management', included: false },
-        ],
-      },
-      {
-        id: 'garments_enterprise',
-        name: 'Garments Department Store',
-        urdu: 'گارمنٹس میگا شو روم چین',
-        tagline: 'Multi-floor fashion showrooms, apparel chains & bridal houses',
-        monthlyPrice: 6800,
-        yearlyPrice: 68000,
-        badge: 'Enterprise',
-        borderClass: 'border-blue-600 shadow-xl shadow-blue-500/20',
-        headerBg: 'bg-blue-600/10 text-blue-600 dark:text-blue-400',
-        features: [
-          { text: 'Unlimited Garments, Fabrics & Stitched Suites', included: true },
-          { text: 'Master Tailoring Workshop Ledger with Multi-Master Tracking', included: true },
-          { text: 'Designer Consignment Payouts & Commission Tracking', included: true },
-          { text: 'Multi-Floor & Multi-Counter Fast POS Terminals', included: true },
-          { text: 'Seasonal Collection Clearance Margin Maximizer', included: true },
-          { text: 'Full Shop Backup & Automated Daily Exports', included: true },
-          { text: 'VIP Dedicated 24/7 Phone & WhatsApp Support', included: true },
-        ],
-      },
-    ],
-  },
   GENERAL_STORE: {
     id: 'GENERAL_STORE',
-    title: 'Supermart & Kiryana Plans',
-    urdu: 'سپر مارٹ، کریانہ اور ڈیپارٹمنٹل اسٹور کے لیے پیکجز',
+    title: 'Supermart & Cash & Carry Plans',
+    urdu: 'سپر مارکیٹ اور کیش اینڈ کیری کے لیے پیکجز',
     icon: '🛒',
     plans: [
       {
-        id: 'supermart_starter',
-        name: 'Neighborhood Kiryana',
-        urdu: 'کریانہ و جنرل اسٹور',
-        tagline: 'Local Kiryana, corner grocery shop, or fruit & veg mart',
-        monthlyPrice: 1500,
-        yearlyPrice: 15000,
-        badge: 'Corner Shop',
-        borderClass: 'border-emerald-500/40',
-        headerBg: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200',
-        features: [
-          { text: 'Fast Loose Weight Scale Billing (Kg, Grams, Dozen)', included: true },
-          { text: 'Customer Khata Udhar Book with Balances', included: true },
-          { text: 'Max 400 FMCG Grocery Items', included: true },
-          { text: '80mm Thermal Receipt Generator (Zero Tax)', included: true },
-          { text: 'Sub-Second Barcode Scanner Checkout', included: false },
-          { text: 'Expiry Date Watchdog (<30 Days)', included: false },
-          { text: 'Wholesale Carton Unboxing Multipliers', included: false },
-          { text: 'Supplier Invoices & Payables', included: false },
-        ],
-      },
-      {
         id: 'supermart_pro',
-        name: 'Supermarket Standard',
-        urdu: 'ماڈرن سپر مارکیٹ اسٹینڈرڈ',
-        tagline: 'Modern grocery marts, mini-marts, and departmental stores',
+        name: 'Standard Plan',
+        urdu: 'اسٹینڈرڈ پلان',
+        tagline: 'Supermart POS, WhatsApp Digital Receipts, Barcode Scanner, Loose KG Scales & Smart Khata',
         monthlyPrice: 3200,
         yearlyPrice: 32000,
-        badge: 'Most Popular',
+        badge: 'Standard Plan · Popular',
         popular: true,
         borderClass: 'border-emerald-500 shadow-lg shadow-emerald-500/10 ring-2 ring-emerald-500/20',
         headerBg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
         features: [
-          { text: 'Sub-Second Barcode Scanner Checkout Terminal', included: true },
-          { text: 'Expiry Date Watchdog (<30 Days Alert for Dairy/Bread)', included: true },
-          { text: 'Loose Weight Scales + FMCG Packets Combined', included: true },
-          { text: 'Wholesale Carton Unboxing into Shelf Units', included: true },
-          { text: '1-Click WhatsApp Bills & Khata Udhar Reminders', included: true },
+          { text: 'Up to 3,500 Products & 10,000 Khata Accounts', included: true },
+          { text: 'Sub-Second Inventory Barcode Scanner & Checkout', included: true },
+          { text: 'Expiry Date Watchdog (<30 Days Alert for Dairy/Bakery)', included: true },
+          { text: 'Loose Weight Scales (KG/Grams) + Carton Unboxing', included: true },
+          { text: 'WhatsApp Digital Receipts & Direct Wa.me Customer Link', included: true },
           { text: 'Printable Product Barcode Stickers (Thermal & A4)', included: true },
-          { text: 'Day-End Cash Drawer (حساب) Reconciliation', included: true },
-          { text: 'Daily Store Expenses & Supplier Payables', included: true },
+          { text: 'Day-End Cash Drawer (شام کا حساب) & Store Expenses', included: true },
+          { text: 'Full Shop Cloud JSON Backup & Supplier GRN', included: false },
+          { text: 'Multi-Lane Cash & Carry Terminals & Staff RBAC', included: false },
         ],
       },
       {
         id: 'supermart_enterprise',
-        name: 'Mega Mart / Cash & Carry',
-        urdu: 'میگا کیش اینڈ کیری ہائپر مارٹ',
-        tagline: 'High-volume hypermarkets, wholesale cash & carry chains',
+        name: 'Premium Plan',
+        urdu: 'پریمیم پلان',
+        tagline: 'Unlimited Cash & Carry hypermarkets with Multi-Counter, Supplier GRN & Cloud JSON Backup',
         monthlyPrice: 5800,
         yearlyPrice: 58000,
-        badge: 'Enterprise',
+        badge: 'Premium Plan · VIP',
         borderClass: 'border-emerald-600 shadow-xl shadow-emerald-500/20',
         headerBg: 'bg-emerald-600/10 text-emerald-600 dark:text-emerald-400',
         features: [
-          { text: 'Unlimited FMCG Products, Barcodes & Aisles', included: true },
-          { text: 'Multi-Lane High-Speed Barcode Cashier Terminals', included: true },
+          { text: 'Unlimited FMCG Products, Barcodes & Khata Accounts', included: true },
+          { text: 'All Standard Plan Features + WhatsApp Digital Receipts', included: true },
+          { text: 'Multi-Lane High-Speed Barcode Cashier Terminals & RBAC', included: true },
           { text: 'Advanced Expiry Management with Supplier Return Logs', included: true },
           { text: 'Pallet / Wholesale Tiered Price Multipliers', included: true },
           { text: 'Full Supplier Ledger & Goods Received Notes (GRN)', included: true },
@@ -257,400 +96,9 @@ const MODULE_PLANS_DATA = {
       },
     ],
   },
-  PERFUME: {
-    id: 'PERFUME',
-    title: 'Perfumery & Attar Plans',
-    urdu: 'عطر، خوشبو اور پرفیوم شاپ کے لیے پیکجز',
-    icon: '🧪',
-    plans: [
-      {
-        id: 'perfume_starter',
-        name: 'Attar & Fragrance Kiosk',
-        urdu: 'عطر و پرفیوم اسٹال پیکج',
-        tagline: 'Mall fragrance kiosk, traditional Ittar shop, or decant counter',
-        monthlyPrice: 1800,
-        yearlyPrice: 18000,
-        badge: 'Fragrance Kiosk',
-        borderClass: 'border-purple-500/40',
-        headerBg: 'bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-200',
-        features: [
-          { text: 'Precision ML & Tola Dispensing (12ml, 6ml, 3ml)', included: true },
-          { text: 'Max 500 Fragrance Oils & Tester Bottles', included: true },
-          { text: 'Single POS Counter for Quick Decants', included: true },
-          { text: 'Customer Khata Udhar Book with Balances', included: true },
-          { text: 'WhatsApp Digital Bill with Scent Profile', included: true },
-          { text: 'Tester Spray Conversion & Depletion Auditor', included: false },
-          { text: 'Custom Scent Blend & Oil Formulation Vault', included: false },
-          { text: 'Concentrated Oil Drum Inventory', included: false },
-        ],
-      },
-      {
-        id: 'perfume_pro',
-        name: 'Luxury Perfumery House',
-        urdu: 'لگژری پرفیوم اور عطر ہاؤس',
-        tagline: 'High-end perfume stores, bespoke perfumers & Arabian Oud houses',
-        monthlyPrice: 3600,
-        yearlyPrice: 36000,
-        badge: 'Most Popular',
-        popular: true,
-        borderClass: 'border-purple-500 shadow-lg shadow-purple-500/10 ring-2 ring-purple-500/20',
-        headerBg: 'bg-purple-500/10 text-purple-700 dark:text-purple-300',
-        features: [
-          { text: 'Precision ML, Tola & Spray Decant Dispensing Engine', included: true },
-          { text: 'Tester Spray vs Sold Bottle Conversion Auditor (ROI)', included: true },
-          { text: 'Custom Blend Formulation Vault (Client Scent Recipes)', included: true },
-          { text: 'Fragrance Note Families (Dehn Al Oud, Musk, Amber, Citrus)', included: true },
-          { text: 'Bottle & Cap Packaging Inventory Tracking', included: true },
-          { text: 'Day-End Cash Drawer (Sham ka Hisaab)', included: true },
-          { text: 'WhatsApp Scent Cards with Notes & Dilution Details', included: true },
-          { text: 'Concentrated Oil Drum Inventory', included: false },
-        ],
-      },
-      {
-        id: 'perfume_enterprise',
-        name: 'Attar Chain & Manufacturer',
-        urdu: 'عطر فیکٹری اور برانڈڈ پرفیوم چین',
-        tagline: 'Bulk perfume oil importers, distributors & retail chains',
-        monthlyPrice: 6500,
-        yearlyPrice: 65000,
-        badge: 'Enterprise',
-        borderClass: 'border-purple-600 shadow-xl shadow-purple-500/20',
-        headerBg: 'bg-purple-600/10 text-purple-600 dark:text-purple-400',
-        features: [
-          { text: 'Unlimited Fragrance Oils, Flacons & Decants', included: true },
-          { text: 'Concentrated Pure Oil Drum (KG / Liters) Batch Master', included: true },
-          { text: 'Private Label Blend Recipes with Exact Cost Breakdown', included: true },
-          { text: 'Wholesale Tola Packing & Export Documentation', included: true },
-          { text: 'Multi-Kiosk & Multi-Branch Central Oil Master', included: true },
-          { text: 'Full Shop Backup & Automated Daily Formula Exports', included: true },
-          { text: 'VIP Dedicated 24/7 Super Admin Support Hotline', included: true },
-        ],
-      },
-    ],
-  },
-  COSMETICS: {
-    id: 'COSMETICS',
-    title: 'Cosmetics & Beauty Plans',
-    urdu: 'کاسمیٹکس اور بیوٹی شاپس کے لیے پیکجز',
-    icon: '💄',
-    plans: [
-      {
-        id: 'cosmetics_starter',
-        name: 'Cosmetics Single Outlet',
-        urdu: 'کاسمیٹکس سنگل شاپ پیکج',
-        tagline: 'Cosmetics shop, makeup kiosk, or neighborhood beauty counter',
-        monthlyPrice: 1800,
-        yearlyPrice: 18000,
-        badge: 'Starter',
-        borderClass: 'border-pink-300 dark:border-pink-800',
-        headerBg: 'bg-pink-500/10 text-pink-600 dark:text-pink-400',
-        btnClass: 'bg-pink-600 hover:bg-pink-500 text-white',
-        limits: { maxProducts: 800, maxKhataCustomers: 500 },
-        features: [
-          { text: 'Shade & Color Variant Matrix (Foundations, Lipsticks)', included: true },
-          { text: 'Volume & ML Packaging Tracking', included: true },
-          { text: 'Barcode / SKU Scanning for Quick Checkout', included: true },
-          { text: 'Customer Khata Udhar Book with Balances', included: true },
-          { text: 'WhatsApp Digital Receipt with Shade Names', included: true },
-          { text: 'Tester & Sampler Stock Tracking', included: false },
-        ],
-      },
-      {
-        id: 'cosmetics_pro',
-        name: 'Cosmetics & Beauty Pro',
-        urdu: 'کاسمیٹکس اینڈ بیوٹی پرو',
-        tagline: 'Multi-brand cosmetics store, skincare outlet, or salon retail counter',
-        monthlyPrice: 3400,
-        yearlyPrice: 34000,
-        badge: 'Most Popular',
-        popular: true,
-        borderClass: 'border-pink-500 shadow-lg shadow-pink-500/10 ring-2 ring-pink-500/20',
-        headerBg: 'bg-pink-600/10 text-pink-600 dark:text-pink-400',
-        btnClass: 'bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white shadow-md shadow-pink-600/30',
-        limits: { maxProducts: 4000, maxKhataCustomers: 10000 },
-        features: [
-          { text: 'Full Shade Matrix with Swatches & Color Codes', included: true },
-          { text: 'Universal Sales Return & Shade Exchange Management', included: true },
-          { text: 'Tester & Demonstration Item Depletion Auditor', included: true },
-          { text: 'Batch Number & Expiry Date Alert Warning System', included: true },
-          { text: 'Brand Category Segregation (Maybelline, Medora, L\'Oreal)', included: true },
-          { text: 'Day-End Cash Drawer (Sham ka Hisaab)', included: true },
-          { text: 'WhatsApp Promotional Beauty Cards & Khata Reminders', included: true },
-        ],
-      },
-      {
-        id: 'cosmetics_enterprise',
-        name: 'Cosmetics Mart & Multi-Branch',
-        urdu: 'کاسمیٹکس مارٹ ملٹی برانچ',
-        tagline: 'Cosmetics importers, distributor chains & multi-counter beauty stores',
-        monthlyPrice: 6000,
-        yearlyPrice: 60000,
-        badge: 'Enterprise',
-        borderClass: 'border-pink-600 shadow-xl shadow-pink-500/20',
-        headerBg: 'bg-pink-600/10 text-pink-600 dark:text-pink-400',
-        btnClass: 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100',
-        limits: { maxProducts: 999999, maxKhataCustomers: 999999 },
-        features: [
-          { text: 'Unlimited Makeup, Skincare & Beauty Inventory', included: true },
-          { text: 'Central Brand & Supplier Master Ledger', included: true },
-          { text: 'Multi-Branch Master Inventory & Stock Transfers', included: true },
-          { text: 'Automated Expiry & Obsolete Shade Clearance Auditor', included: true },
-          { text: 'Full Shop Backup & Automated Daily Cloud Reports', included: true },
-          { text: 'VIP Dedicated 24/7 Super Admin Support Hotline', included: true },
-        ],
-      },
-    ],
-  },
-  RESTAURANT_CAFE: {
-    id: 'RESTAURANT_CAFE',
-    title: 'Restaurant & Cafe Plans',
-    urdu: 'ریسٹورنٹ، کیفے اور فاسٹ فوڈ شاپس کے لیے خصوصی پیکجز',
-    icon: '🍔',
-    plans: [
-      {
-        id: 'restaurant_starter',
-        name: 'Cafe & Chai Kiosk',
-        urdu: 'کیفے، چائے و فاسٹ فوڈ کیوسک',
-        tagline: 'Chai dhabas, burger/shawarma stalls, coffee shops with fast token billing',
-        monthlyPrice: 2200,
-        yearlyPrice: 22000,
-        badge: 'Starter',
-        borderClass: 'border-orange-300 dark:border-orange-800',
-        headerBg: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
-        btnClass: 'bg-orange-600 hover:bg-orange-500 text-white',
-        limits: { maxProducts: 300, maxDailyOrders: 200 },
-        features: [
-          { text: 'Fast Takeaway Token Generation & 80mm Print', included: true },
-          { text: 'Single POS Counter Billing & Thermal Slip', included: true },
-          { text: '1-Click WhatsApp Food Receipt & Khata Udhar', included: true },
-          { text: 'Portion Sizes (Regular, Half, Full)', included: true },
-          { text: 'Table & Dine-In Management', included: false },
-          { text: 'Kitchen Order Ticket (KOT) Routing', included: false },
-        ],
-      },
-      {
-        id: 'restaurant_pro',
-        name: 'Restaurant & Fast Food Pro',
-        urdu: 'ریسٹورنٹ اور فاسٹ فوڈ پرو',
-        tagline: 'Dine-In family restaurants, pizza cafes, BBQ & high-speed burger joints',
-        monthlyPrice: 4200,
-        yearlyPrice: 42000,
-        badge: 'Most Popular',
-        popular: true,
-        borderClass: 'border-orange-500 shadow-lg shadow-orange-500/10 ring-2 ring-orange-500/20',
-        headerBg: 'bg-orange-600/10 text-orange-600 dark:text-orange-400',
-        btnClass: 'bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white shadow-md shadow-orange-600/30',
-        limits: { maxProducts: 2000, maxDailyOrders: 800 },
-        features: [
-          { text: 'Dine-In, Takeaway & Delivery 1-Tap Switching', included: true },
-          { text: 'Table Numbering & Waiter Order Flow', included: true },
-          { text: 'Kitchen Order Tickets (KOT) & Kitchen Prep Notes', included: true },
-          { text: 'Portion Modifiers (+Extra Cheese, +Dip, Spicy)', included: true },
-          { text: 'Cash, Card, JazzCash & Khata Udhar Support', included: true },
-          { text: 'Day-End Cash Drawer (Sham ka Hisaab)', included: true },
-          { text: 'Universal Sales Return & Refund Tracking', included: true },
-        ],
-      },
-      {
-        id: 'restaurant_enterprise',
-        name: 'Food Chain & Multi-Branch',
-        urdu: 'فوڈ چین اور ملٹی برانچ ریسٹورنٹ',
-        tagline: 'Multi-branch food chains, centralized recipe cost tracking & KDS routing',
-        monthlyPrice: 7500,
-        yearlyPrice: 75000,
-        badge: 'Enterprise',
-        borderClass: 'border-orange-600 shadow-xl shadow-orange-500/20',
-        headerBg: 'bg-orange-600/10 text-orange-600 dark:text-orange-400',
-        btnClass: 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100',
-        limits: { maxProducts: 999999, maxDailyOrders: 999999 },
-        features: [
-          { text: 'Unlimited Menu Items, Deals & Modifiers', included: true },
-          { text: 'Multi-Terminal Cashier & Waiter Sync', included: true },
-          { text: 'Multi-Branch Master Inventory & Kitchen Stock Transfers', included: true },
-          { text: 'Central Recipe Ingredient Cost & Profit Analytics', included: true },
-          { text: 'Full Shop Backup & Automated Daily Cloud Reports', included: true },
-          { text: 'VIP Dedicated 24/7 Super Admin Support Hotline', included: true },
-        ],
-      },
-    ],
-  },
-  PHARMACY: {
-    id: 'PHARMACY',
-    title: 'Pharmacy & Medical Store Plans',
-    urdu: 'فارمیسی، میڈیکل اسٹور اور کلینک کے لیے خصوصی پیکجز',
-    icon: '💊',
-    plans: [
-      {
-        id: 'pharmacy_starter',
-        name: 'Pharmacy Single Outlet',
-        urdu: 'فارمیسی سنگل شاپ پیکج',
-        tagline: 'Neighborhood medical stores, clinic dispensaries & OTC drugstores',
-        monthlyPrice: 2500,
-        yearlyPrice: 25000,
-        badge: 'Starter',
-        borderClass: 'border-teal-300 dark:border-teal-800',
-        headerBg: 'bg-teal-500/10 text-teal-600 dark:text-teal-400',
-        btnClass: 'bg-teal-600 hover:bg-teal-500 text-white',
-        limits: { maxProducts: 2000, maxDailyOrders: 250 },
-        features: [
-          { text: 'Generic & Formula Search Engine', included: true },
-          { text: 'Single POS Counter Billing & 80mm Thermal Slip', included: true },
-          { text: '1-Click WhatsApp Medicine Bill with Formula & Batch', included: true },
-          { text: 'Patient Khata Udhar Book with Balances', included: true },
-          { text: 'Strip, Box & Loose Tablet Billing', included: true },
-          { text: 'Near-Expiry Automatic Watchdog (30 Days)', included: false },
-          { text: 'Narcotics & Controlled Drug Register', included: false },
-        ],
-      },
-      {
-        id: 'pharmacy_pro',
-        name: 'Pharmacy & Drug Store Pro',
-        urdu: 'فارمیسی اور ڈرگ اسٹور پرو',
-        tagline: 'High-volume community pharmacies, 24/7 medical stores & polyclinics',
-        monthlyPrice: 4800,
-        yearlyPrice: 48000,
-        badge: 'Most Popular',
-        popular: true,
-        borderClass: 'border-teal-500 shadow-lg shadow-teal-500/10 ring-2 ring-teal-500/20',
-        headerBg: 'bg-teal-600/10 text-teal-600 dark:text-teal-400',
-        btnClass: 'bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white shadow-md shadow-teal-600/30',
-        limits: { maxProducts: 8000, maxDailyOrders: 800 },
-        features: [
-          { text: 'Near-Expiry Auto-Alerts (30d & 60d) Before Dispensing', included: true },
-          { text: 'Batch Number Tracking with Expiry On Receipts', included: true },
-          { text: 'Universal Medicine Return & Restock to Specific Batch', included: true },
-          { text: 'Box-to-Strip-to-Tablet Fraction Calculations', included: true },
-          { text: 'Patient Khata Udhar Ledger with WhatsApp Reminders', included: true },
-          { text: 'Day-End Cash Drawer Audit (Sham ka Hisaab)', included: true },
-          { text: 'Narcotics & Antibiotic Register (Prescription Audit)', included: true },
-        ],
-      },
-      {
-        id: 'pharmacy_enterprise',
-        name: 'Hospital Pharmacy & Chain',
-        urdu: 'ہسپتال فارمیسی اور میڈیکل چین',
-        tagline: 'Hospital pharmacies, wholesale pharma distributors & multi-branch chains',
-        monthlyPrice: 8500,
-        yearlyPrice: 85000,
-        badge: 'Enterprise',
-        borderClass: 'border-teal-600 shadow-xl shadow-teal-500/20',
-        headerBg: 'bg-teal-600/10 text-teal-600 dark:text-teal-400',
-        btnClass: 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100',
-        limits: { maxProducts: 999999, maxDailyOrders: 999999 },
-        features: [
-          { text: 'Unlimited Medicine Catalog & Central Formulary', included: true },
-          { text: 'Multi-Counter Hospital Indoor / Outdoor Billing Sync', included: true },
-          { text: 'Multi-Branch Master Inventory & Inter-Branch Stock Transfers', included: true },
-          { text: 'Distributor Purchase Order & Batch Expiry Recall System', included: true },
-          { text: 'Full Database Backup & Automated Daily Cloud Reports', included: true },
-          { text: 'VIP Dedicated 24/7 Super Admin Support Hotline', included: true },
-        ],
-      },
-    ],
-  },
-  WHOLESALE: {
-    id: 'WHOLESALE',
-    title: 'Wholesale & FMCG Distribution Plans',
-    urdu: 'تھوک اور ڈسٹری بیوشن پیکجز',
-    icon: '📦',
-    plans: [
-      {
-        id: 'wholesale_starter',
-        name: 'Wholesale Single Depot',
-        urdu: 'ہول سیل سنگل گودام پیکج',
-        tagline: 'Wholesale single depot, commodity shops, agencies & distributor counters',
-        badge: 'Starter Tier',
-        monthlyPrice: 3000,
-        yearlyPrice: 30000,
-        annualPrice: 30000,
-        borderClass: 'border-amber-300 dark:border-amber-800',
-        headerBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-        btnClass: 'bg-amber-600 hover:bg-amber-500 text-white',
-        maxProducts: 2500,
-        dailyBills: 300,
-        maxUsers: 3,
-        popular: false,
-        features: [
-          { text: 'Single Depot & Warehouse Inventory', included: true },
-          { text: 'Carton & Piece Pricing Math', included: true },
-          { text: 'B2B Party Khata & Udhar Ledger', included: true },
-          { text: 'Thermal 80mm & A4 Invoices', included: true },
-          { text: 'Basic Sales & Profit Reports', included: true },
-          { text: 'Multi-Depot Sync & Delivery Routes', included: false },
-        ],
-      },
-      {
-        id: 'wholesale_pro',
-        name: 'Wholesale Distribution Pro',
-        urdu: 'ڈسٹری بیوشن اور ایجنسی پرو',
-        tagline: 'Carton breakdown, dual wholesale/retail rate toggles, previous balance & Bilty tracker',
-        badge: 'Most Popular',
-        monthlyPrice: 5500,
-        yearlyPrice: 55000,
-        annualPrice: 55000,
-        borderClass: 'border-amber-500 shadow-lg shadow-amber-500/10 ring-2 ring-amber-500/20',
-        headerBg: 'bg-amber-600/10 text-amber-600 dark:text-amber-400',
-        btnClass: 'bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-slate-950 font-black shadow-md shadow-amber-600/30',
-        maxProducts: 10000,
-        dailyBills: 1200,
-        maxUsers: 8,
-        popular: true,
-        features: [
-          { text: 'Carton Unboxing & Fractional Base Stock', included: true },
-          { text: 'Dual Wholesale & Retail Rate Toggles', included: true },
-          { text: 'Previous Balance & Net Owed on Invoices', included: true },
-          { text: 'Bilty #, Goods Transport & Gate Pass Tracker', included: true },
-          { text: 'Delivery Route / Area Customer Filtering', included: true },
-          { text: 'WhatsApp Digital Invoices with Running Balances', included: true },
-        ],
-      },
-      {
-        id: 'wholesale_enterprise',
-        name: 'Mega FMCG & Multi-Depot Chain',
-        urdu: 'میگا ایف ایم سی جی اور ملٹی ڈپو نیٹ ورک',
-        tagline: 'Regional FMCG distributors, vehicle dispatch routes & multi-depot sync',
-        badge: 'Enterprise Tier',
-        monthlyPrice: 9500,
-        yearlyPrice: 95000,
-        annualPrice: 95000,
-        borderClass: 'border-amber-600 shadow-xl shadow-amber-500/20',
-        headerBg: 'bg-amber-600/10 text-amber-600 dark:text-amber-400',
-        btnClass: 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100',
-        maxProducts: 99999,
-        dailyBills: 99999,
-        maxUsers: 999,
-        popular: false,
-        features: [
-          { text: 'Unlimited Products, SKUs & Master Catalog', included: true },
-          { text: 'Regional Multi-Depot & Inter-Warehouse Transfers', included: true },
-          { text: 'Order Booker & Van Sale Route Dispatch', included: true },
-          { text: 'Credit Limits & Automated Khata Overdue Alerts', included: true },
-          { text: 'Full Backup Export & Cloud Reporting', included: true },
-          { text: 'Dedicated 24/7 Priority Support Hotline', included: true },
-        ],
-      },
-    ],
-  },
 };
 
-const normalizeBusinessType = (type) => {
-  if (!type) return 'GENERAL_STORE';
-  const upper = String(type).toUpperCase().trim();
-  if (['SUPERMARKET', 'KIRYANA', 'GROCERY'].includes(upper)) {
-    return 'GENERAL_STORE';
-  }
-  if (['RESTAURANT', 'CAFE', 'FOOD', 'RESTAURANT_CAFE'].includes(upper)) {
-    return 'RESTAURANT_CAFE';
-  }
-  if (['PHARMACY', 'MEDICAL', 'CHEMIST', 'DRUGSTORE'].includes(upper)) {
-    return 'PHARMACY';
-  }
-  if (['WHOLESALE', 'DISTRIBUTION', 'FMCG', 'BULK', 'B2B'].includes(upper)) {
-    return 'WHOLESALE';
-  }
-  if (MODULE_PLANS_DATA[upper]) {
-    return upper;
-  }
+const normalizeBusinessType = () => {
   return 'GENERAL_STORE';
 };
 
@@ -671,14 +119,15 @@ const getAllPlansList = () => {
 const getInitialPlanId = (industryKey) => {
   const normKey = normalizeBusinessType(industryKey);
   const plans = MODULE_PLANS_DATA[normKey]?.plans || MODULE_PLANS_DATA.GENERAL_STORE?.plans || [];
-  return plans[1]?.id || plans[0]?.id || 'supermart_pro';
+  return plans.find((p) => p.popular)?.id || plans[0]?.id || 'supermart_pro';
 };
 
 const getPlanPrice = (planId, cycle = 'monthly', industryKey = 'GENERAL_STORE') => {
   const all = getAllPlansList();
   const normKey = normalizeBusinessType(industryKey);
   const indPlans = MODULE_PLANS_DATA[normKey]?.plans || MODULE_PLANS_DATA.GENERAL_STORE?.plans || [];
-  const planObj = all.find((p) => p.id === planId) || (indPlans ? indPlans[1] || indPlans[0] : null);
+  const resolvedId = planId === 'supermart_starter' ? 'supermart_pro' : planId;
+  const planObj = all.find((p) => p.id === resolvedId) || indPlans.find((p) => p.popular) || indPlans[0];
   if (!planObj) return cycle === 'yearly' ? 32000 : 3200;
   return cycle === 'yearly' ? (planObj.yearlyPrice ?? planObj.annualPrice) : planObj.monthlyPrice;
 };
@@ -774,6 +223,7 @@ const BillingPage = () => {
   const [pasteNotice, setPasteNotice] = useState(false);
   const [lightboxImg, setLightboxImg] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [historyFilter, setHistoryFilter] = useState('all');
   const fileInputRef = useRef(null);
 
   // File and clipboard paste processing
@@ -900,19 +350,19 @@ const BillingPage = () => {
       setBillingData({
         storeName: localStorage.getItem('naveedpos_tenant_name') || 'Retail Store',
         status: 'active',
-        plan: 'standard',
+        plan: 'supermart_pro',
         businessType: cleanBType,
         daysRemaining: 180,
         isExpired: false,
         payments: [],
         planLimits: {
-          maxProducts: 1500,
-          maxKhataCustomers: 999999,
+          maxProducts: 3500,
+          maxKhataCustomers: 10000,
           allowBarcodeGen: true,
           allowWhatsApp: true,
           allowDrawerReconciliation: true,
           allowFractionalUnits: true,
-          allowBackupExport: true,
+          allowBackupExport: false,
         },
         usage: {
           productsCount: 0,
@@ -994,24 +444,34 @@ const BillingPage = () => {
       const planObj = allPlans.find((p) => p.id === selectedPlanId);
       const planName = planObj ? planObj.name : selectedPlanId;
 
-      const formData = new FormData();
-      formData.append('amount', Number(amount));
-      formData.append('billingCycle', billingCycle);
-      formData.append('paymentMethod', method);
-      formData.append('transactionId', transactionId.trim());
-      formData.append('targetPlan', selectedPlanId);
-      formData.append('planName', planName);
-
+      let payload;
       if (receiptFile) {
+        const formData = new FormData();
+        formData.append('amount', Number(amount));
+        formData.append('billingCycle', billingCycle);
+        formData.append('paymentMethod', method);
+        formData.append('transactionId', transactionId.trim());
+        formData.append('targetPlan', selectedPlanId);
+        formData.append('planName', planName);
         formData.append('file', receiptFile);
-      } else if (receiptPreview && receiptPreview.startsWith('data:image')) {
-        formData.append('receiptUrl', receiptPreview);
-        formData.append('receiptImage', receiptPreview);
-      } else if (receiptUrl.trim()) {
-        formData.append('receiptUrl', receiptUrl.trim());
+        payload = formData;
+      } else {
+        payload = {
+          amount: Number(amount),
+          billingCycle,
+          paymentMethod: method,
+          transactionId: transactionId.trim(),
+          targetPlan: selectedPlanId,
+          planName,
+          ...(receiptPreview && receiptPreview.startsWith('data:image')
+            ? { receiptUrl: receiptPreview, receiptImage: receiptPreview }
+            : receiptUrl.trim()
+              ? { receiptUrl: receiptUrl.trim() }
+              : {}),
+        };
       }
 
-      const res = await tenantService.submitPayment(formData);
+      const res = await tenantService.submitPayment(payload);
 
       setSuccessMsg(
         res.data?.message ||
@@ -1022,31 +482,24 @@ const BillingPage = () => {
       fetchBilling();
     } catch (err) {
       console.error('Payment submission failed:', err);
-      setErrorMsg(err.response?.data?.message || 'Failed to submit payment verification.');
+      setErrorMsg(
+        err.response?.data?.message ||
+          err.message ||
+          'Failed to submit payment verification.'
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex-1 flex items-center justify-center p-8 bg-slate-50 dark:bg-slate-950">
-        <div className="text-center animate-fade-in-scale">
-          <div className="w-10 h-10 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-xs font-semibold text-slate-500">Loading store subscription & plan limits...</p>
-        </div>
-      </div>
-    );
-  }
-
   const {
-    storeName = 'My Store',
+    storeName = localStorage.getItem('naveedpos_tenant_name') || 'Supermart & Cash & Carry',
     status = 'active',
-    plan = 'trial',
-    planLimits = {},
-    usage = {},
+    plan = 'supermart_pro',
+    planLimits = { maxProducts: 3500, maxKhataCustomers: 10000 },
+    usage = { productsCount: 0, khataCustomersCount: 0 },
     subscriptionExpiresAt,
-    daysRemaining = 0,
+    daysRemaining = 30,
     isExpired = false,
     payments = [],
   } = billingData || {};
@@ -1150,7 +603,15 @@ const BillingPage = () => {
                     : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200'
                 }`}
               >
-                {isExpired ? 'License Expired' : status === 'trial' ? '14-Day Free Trial' : `${plan.toUpperCase()} Plan Active`}
+                {isExpired
+                  ? 'License Expired'
+                  : status === 'trial'
+                  ? '14-Day Free Trial (All Features Unlocked)'
+                  : plan === 'supermart_pro' || plan === 'standard'
+                  ? 'Standard Plan Active'
+                  : plan === 'supermart_enterprise' || plan === 'premium'
+                  ? 'Premium Plan Active'
+                  : `${plan.toUpperCase()} Plan Active`}
               </span>
               <span className="text-xs font-semibold text-slate-500">
                 Status: <strong className="uppercase">{status}</strong>
@@ -1262,57 +723,31 @@ const BillingPage = () => {
         </div>
       </div>
 
-      {/* Industry Module Specific Plan Selector Tabs & Pricing Cards */}
+      {/* Single Active Business Module: Supermart & Cash & Carry Plans (2 Paid Plans matching Home Page) */}
       <div className="space-y-4">
-        {/* Industry Module Tabs */}
-        <div className="bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 flex overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 pb-2 sm:pb-1.5 max-w-full">
-          {Object.values(MODULE_PLANS_DATA).map((mod) => {
-            const isTabActive = activeIndustryTab === mod.id;
-            return (
-              <button
-                key={mod.id}
-                type="button"
-                onClick={() => {
-                  setActiveIndustryTab(mod.id);
-                  const firstProPlan = mod.plans[1] || mod.plans[0];
-                  handlePlanChange(firstProPlan.id, mod.id);
-                }}
-                className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 active:scale-95 whitespace-nowrap min-h-[44px] flex-shrink-0 ${
-                  isTabActive
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 font-black shadow-sm ring-1 ring-emerald-500'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
-                }`}
-              >
-                <span className="text-sm">{mod.icon}</span>
-                <span>{mod.title}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Zap className="w-4 h-4 text-emerald-600" />
-                <span>{MODULE_PLANS_DATA[activeIndustryTab]?.title || 'Store Subscription Plans'}</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-3.5 sm:p-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-lg">🛒</span>
+              <h3 className="text-sm font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5">
+                <span>Supermart &amp; Cash &amp; Carry Plans</span>
               </h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                Industry Specific
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">
+                Standard &amp; Premium Plans · 14-Day Trial Unlocks Both
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5 font-sans" dir="rtl">
-              {MODULE_PLANS_DATA[activeIndustryTab]?.urdu}
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-sans" dir="rtl">
+              سپر مارکیٹ اور کیش اینڈ کیری کے لیے پیکجز
             </p>
           </div>
 
           {/* Monthly / Yearly Toggle */}
-          <div className="inline-flex p-1 bg-slate-200 dark:bg-slate-800 rounded-xl flex-shrink-0">
+          <div className="inline-flex p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl flex-shrink-0 self-start sm:self-auto">
             <button
               onClick={() => handleCycleChange('monthly')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 billingCycle === 'monthly'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-emerald-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -1322,7 +757,7 @@ const BillingPage = () => {
               onClick={() => handleCycleChange('yearly')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
                 billingCycle === 'yearly'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-emerald-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -1334,7 +769,7 @@ const BillingPage = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 max-w-5xl mx-auto">
           {(MODULE_PLANS_DATA[activeIndustryTab]?.plans || MODULE_PLANS_DATA.GENERAL_STORE?.plans || []).map((p) => {
             const isSelected = selectedPlanId === p.id;
             const price = billingCycle === 'yearly' ? (p.yearlyPrice ?? p.annualPrice ?? 0) : (p.monthlyPrice ?? 0);
@@ -1760,101 +1195,266 @@ const BillingPage = () => {
       </div>
 
       {/* Payment History Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-            <FileText className="w-4 h-4 text-slate-500" />
-            <span>Payment Submissions History</span>
-          </h3>
-        </div>
+      {(() => {
+        const allPayments = Array.isArray(payments) ? payments : [];
+        const approvedPayments = allPayments.filter((p) => p.status === 'approved');
+        const pendingPayments = allPayments.filter((p) => p.status === 'pending');
+        const rejectedPayments = allPayments.filter((p) => p.status === 'rejected');
+        const approvedTotalAmount = approvedPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+        const filteredPayments =
+          historyFilter === 'all'
+            ? allPayments
+            : allPayments.filter((p) => p.status === historyFilter);
 
-        <div className="overflow-x-auto no-scrollbar">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
-              <tr>
-                <th className="py-3 px-4">Date</th>
-                <th className="py-3 px-4">Plan / Cycle</th>
-                <th className="py-3 px-4">Method</th>
-                <th className="py-3 px-4">Amount</th>
-                <th className="py-3 px-4">Transaction ID</th>
-                <th className="py-3 px-4">Proof</th>
-                <th className="py-3 px-4">Verification Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {(!payments || payments.length === 0) ? (
-                <tr>
-                  <td colSpan="7" className="py-8 text-center text-slate-400">
-                    No payment submissions yet. Transfer and submit your TID above to extend your license.
-                  </td>
-                </tr>
+        return (
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-emerald-500" />
+                  <span>Payment Submissions &amp; Plan History</span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={fetchBilling}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
+                >
+                  ↻ Refresh
+                </button>
+              </div>
+
+              {/* Mobile-Responsive Transaction & Approval Summary Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70">
+                  <div className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                    Total Transactions
+                  </div>
+                  <div className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
+                    {allPayments.length}
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Paid: {formatCurrency(approvedTotalAmount)}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60">
+                  <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400">
+                    Approved (منظور شدہ)
+                  </div>
+                  <div className="text-lg font-black text-emerald-700 dark:text-emerald-300 mt-0.5">
+                    {approvedPayments.length}
+                  </div>
+                  <div className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80">
+                    Verified &amp; Activated
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60">
+                  <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">
+                    Pending (زیرِ التواء)
+                  </div>
+                  <div className="text-lg font-black text-amber-700 dark:text-amber-300 mt-0.5">
+                    {pendingPayments.length}
+                  </div>
+                  <div className="text-[10px] text-amber-600/80 dark:text-amber-400/80">
+                    Awaiting Super Admin
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60">
+                  <div className="text-[10px] font-bold uppercase text-red-700 dark:text-red-400">
+                    Rejected (مسترد)
+                  </div>
+                  <div className="text-lg font-black text-red-700 dark:text-red-300 mt-0.5">
+                    {rejectedPayments.length}
+                  </div>
+                  <div className="text-[10px] text-red-600/80 dark:text-red-400/80">
+                    Needs Resubmission
+                  </div>
+                </div>
+              </div>
+
+              {/* Filter Pills */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { key: 'all', label: `All (${allPayments.length})` },
+                  { key: 'approved', label: `Approved (${approvedPayments.length})` },
+                  { key: 'pending', label: `Pending (${pendingPayments.length})` },
+                  { key: 'rejected', label: `Rejected (${rejectedPayments.length})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setHistoryFilter(tab.key)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold transition ${
+                      historyFilter === tab.key
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Mobile Card Stream (< md) */}
+            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+              {filteredPayments.length === 0 ? (
+                <div className="py-8 px-4 text-center text-xs text-slate-400">
+                  {allPayments.length === 0
+                    ? 'No payment submissions yet. Transfer and submit your TID above to extend your license.'
+                    : `No ${historyFilter} payment submissions found.`}
+                </div>
               ) : (
-                (payments || []).map((p) => {
+                filteredPayments.map((p) => {
                   const proofImage = p.receiptImageUrl || p.receiptUrl;
                   return (
-                    <tr key={p._id} className="hover:bg-slate-50/80 dark:hover:bg-slate-850/60 transition">
-                      <td className="py-3 px-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                        {new Date(p.createdAt).toLocaleDateString('en-PK', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-slate-800 dark:text-slate-200">
-                          {p.planName || p.plan || 'Standard'}
+                    <div key={p._id} className="p-3.5 space-y-2 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-bold text-slate-900 dark:text-white">
+                            {p.planName || p.plan || 'Supermart Standard'}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {new Date(p.createdAt).toLocaleDateString('en-PK', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })}{' '}
+                            • {p.paymentMethod} • <span className="uppercase">{p.billingCycle || 'monthly'}</span>
+                          </div>
                         </div>
-                        <div className="text-[10px] uppercase font-semibold text-slate-400">
-                          {p.billingCycle || 'monthly'}
+                        <div className="text-right flex-shrink-0">
+                          <div className="font-black text-slate-900 dark:text-white">
+                            {formatCurrency(p.amount)}
+                          </div>
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold uppercase mt-0.5 ${
+                              p.status === 'approved'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                : p.status === 'rejected'
+                                ? 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300'
+                                : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                            }`}
+                          >
+                            {p.status === 'pending' ? '⏳ Under Review' : p.status === 'approved' ? '✓ Approved' : '✕ Rejected'}
+                          </span>
                         </div>
-                      </td>
-                      <td className="py-3 px-4 text-slate-600 dark:text-slate-400 font-medium whitespace-nowrap">
-                        {p.paymentMethod}
-                      </td>
-                      <td className="py-3 px-4 font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                        {formatCurrency(p.amount)}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
-                        {p.transactionId}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {proofImage ? (
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-mono text-slate-500 truncate">TID: {p.transactionId}</span>
+                        {proofImage && (
                           <button
                             type="button"
                             onClick={() => setLightboxImg(proofImage)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 rounded-lg text-[10px] font-bold transition shadow-2xs"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 rounded-lg text-[10px] font-bold"
                           >
-                            <ImageIcon className="w-3 h-3 text-emerald-600" />
+                            <ImageIcon className="w-3 h-3" />
                             <span>View Slip</span>
                           </button>
-                        ) : (
-                          <span className="text-[10px] text-slate-400 italic">TID Only</span>
                         )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                            p.status === 'approved'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                              : p.status === 'rejected'
-                              ? 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
-                          }`}
-                        >
-                          {p.status === 'pending' ? '⏳ Under Review' : p.status}
-                        </span>
-                        {p.rejectionReason && (
-                          <div className="text-[10px] text-red-500 mt-0.5">{p.rejectionReason}</div>
-                        )}
-                      </td>
-                    </tr>
+                      </div>
+                      {p.rejectionReason && (
+                        <div className="text-[10px] text-red-500">{p.rejectionReason}</div>
+                      )}
+                    </div>
                   );
                 })
               )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </div>
+
+            <div className="hidden md:block overflow-x-auto no-scrollbar">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                  <tr>
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">Plan / Cycle</th>
+                    <th className="py-3 px-4">Method</th>
+                    <th className="py-3 px-4">Amount</th>
+                    <th className="py-3 px-4">Transaction ID</th>
+                    <th className="py-3 px-4">Proof</th>
+                    <th className="py-3 px-4">Verification Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredPayments.length === 0 ? (
+                    <tr>
+                      <td colSpan="7" className="py-8 text-center text-slate-400">
+                        {allPayments.length === 0
+                          ? 'No payment submissions yet. Transfer and submit your TID above to extend your license.'
+                          : `No ${historyFilter} payment submissions found.`}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredPayments.map((p) => {
+                      const proofImage = p.receiptImageUrl || p.receiptUrl;
+                      return (
+                        <tr key={p._id} className="hover:bg-slate-50/80 dark:hover:bg-slate-850/60 transition">
+                          <td className="py-3 px-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                            {new Date(p.createdAt).toLocaleDateString('en-PK', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-bold text-slate-800 dark:text-slate-200">
+                              {p.planName || p.plan || 'Standard'}
+                            </div>
+                            <div className="text-[10px] uppercase font-semibold text-slate-400">
+                              {p.billingCycle || 'monthly'}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-slate-600 dark:text-slate-400 font-medium whitespace-nowrap">
+                            {p.paymentMethod}
+                          </td>
+                          <td className="py-3 px-4 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                            {formatCurrency(p.amount)}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                            {p.transactionId}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            {proofImage ? (
+                              <button
+                                type="button"
+                                onClick={() => setLightboxImg(proofImage)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 rounded-lg text-[10px] font-bold transition shadow-2xs"
+                              >
+                                <ImageIcon className="w-3 h-3 text-emerald-600" />
+                                <span>View Slip</span>
+                              </button>
+                            ) : (
+                              <span className="text-[10px] text-slate-400 italic">TID Only</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                p.status === 'approved'
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                  : p.status === 'rejected'
+                                  ? 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300'
+                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                              }`}
+                            >
+                              {p.status === 'pending' ? '⏳ Under Review' : p.status === 'approved' ? '✓ Approved' : '✕ Rejected'}
+                            </span>
+                            {p.rejectionReason && (
+                              <div className="text-[10px] text-red-500 mt-0.5">{p.rejectionReason}</div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Lightbox Modal for Full Receipt View */}
       {lightboxImg && (

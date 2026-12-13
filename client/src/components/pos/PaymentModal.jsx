@@ -219,15 +219,21 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
   const changeDue = Math.max(0, tenderedNum - grandTotal);
   const remainingDue = Math.max(0, grandTotal - tenderedNum);
 
-  // Split payment math
-  const splitCashNum = parseFloat(splitCash) || 0;
-  const splitRemainingNum = Math.max(0, grandTotal - splitCashNum);
+  // Split (Partial Cash + Remaining Khata) math
+  const splitCashNum = Math.max(0, parseFloat(splitCash) || 0);
+  const splitRemainingNum = Math.max(0, Number((grandTotal - splitCashNum).toFixed(2)));
+  const khataAddAmount =
+    paymentMethod === 'KHATA'
+      ? grandTotal
+      : paymentMethod === 'SPLIT'
+      ? splitRemainingNum
+      : 0;
 
   // Khata credit limit check
   const khataCurrentDebt = Number(selectedKhataCustomer?.totalDebt || 0);
   const khataLimit = Number(selectedKhataCustomer?.creditLimit || 0);
-  const khataProjectedDebt = Number((khataCurrentDebt + grandTotal).toFixed(2));
-  const isKhataLimitExceeded = khataLimit > 0 && khataProjectedDebt > khataLimit;
+  const khataProjectedDebt = Number((khataCurrentDebt + khataAddAmount).toFixed(2));
+  const isKhataLimitExceeded = khataLimit > 0 && khataAddAmount > 0 && khataProjectedDebt > khataLimit;
 
   // Handle Quick Tender Cash buttons
   const handleQuickCash = (amount) => {
@@ -238,11 +244,31 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
     }
   };
 
-  // Quick register customer inline directly in checkout
+  // Quick register customer inline directly in checkout (with strict unique phone check)
   const handleQuickAddCustomer = async (e) => {
     e.preventDefault();
     if (!newCustomerForm.name.trim() || !newCustomerForm.phone.trim()) {
       setErrorMsg('Customer name and mobile number are required.');
+      return;
+    }
+
+    const normalizeDigits = (p = '') => {
+      let d = String(p || '').replace(/\D/g, '');
+      if (d.startsWith('0092')) d = '0' + d.slice(4);
+      else if (d.startsWith('92') && d.length >= 12) d = '0' + d.slice(2);
+      else if (d.length === 10 && d.startsWith('3')) d = '0' + d;
+      return d;
+    };
+    const targetDigits = normalizeDigits(newCustomerForm.phone);
+    const dup = (customers || []).find(
+      (c) =>
+        (c.phone || '').trim() === newCustomerForm.phone.trim() ||
+        (targetDigits && normalizeDigits(c.phone) === targetDigits)
+    );
+    if (dup) {
+      setErrorMsg(
+        `Phone number "${newCustomerForm.phone.trim()}" already belongs to "${dup.name}". Please use a unique mobile number.`
+      );
       return;
     }
 
@@ -294,7 +320,19 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
 
     if (paymentMethod === 'SPLIT') {
       if (splitCashNum < 0 || splitCashNum > grandTotal) {
-        setErrorMsg('Invalid split cash portion.');
+        setErrorMsg('Paid amount cannot be negative or greater than total bill.');
+        return;
+      }
+      if (splitRemainingNum > 0 && !selectedKhataCustomer) {
+        setErrorMsg('Please select or add a Khata customer for the remaining unpaid balance.');
+        return;
+      }
+      if (isKhataLimitExceeded) {
+        setErrorMsg(
+          `Credit Limit Exceeded! Customer limit is ${formatCurrency(khataLimit)}. Current Udhar is ${formatCurrency(
+            khataCurrentDebt
+          )}. Adding ${formatCurrency(splitRemainingNum)} would reach ${formatCurrency(khataProjectedDebt)}.`
+        );
         return;
       }
     }
@@ -394,9 +432,16 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
               ? (cardTxRef || 'POS-TERMINAL')
               : '',
           bankName: effectiveMethod === 'BANK' ? bankName : '',
-          khataAmount: paymentMethod === 'KHATA' ? grandTotal : 0,
-          previousDebt: paymentMethod === 'KHATA' ? khataCurrentDebt : 0,
-          balanceAfter: paymentMethod === 'KHATA' ? khataProjectedDebt : 0,
+          khataAmount:
+            paymentMethod === 'KHATA'
+              ? grandTotal
+              : paymentMethod === 'SPLIT'
+              ? splitRemainingNum
+              : 0,
+          previousDebt:
+            paymentMethod === 'KHATA' || paymentMethod === 'SPLIT' ? khataCurrentDebt : 0,
+          balanceAfter:
+            paymentMethod === 'KHATA' || paymentMethod === 'SPLIT' ? khataProjectedDebt : 0,
         },
         customer: {
           khataId: selectedKhataCustomer ? selectedKhataCustomer._id : null,
@@ -441,7 +486,47 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
         window.dispatchEvent(new CustomEvent('order-completed', { detail: offlineOrder }));
         window.dispatchEvent(new CustomEvent('dashboard-refresh', { detail: offlineOrder }));
         window.dispatchEvent(new CustomEvent('offline-queue-changed', { detail: { tenantId } }));
-        if (offlineOrder.paymentMethod === 'KHATA') {
+        if (offlineOrder.paymentMethod === 'KHATA' || offlineOrder.paymentMethod === 'SPLIT') {
+          try {
+            const khataAmt =
+              offlineOrder.paymentMethod === 'SPLIT'
+                ? Number(offlineOrder.paymentDetails?.khataAmount || 0)
+                : Number(offlineOrder.grandTotal || 0);
+            const cid = offlineOrder.customer?.khataId || selectedKhataCustomer?._id;
+            if (cid && khataAmt > 0 && tenantId) {
+              const cached = await getCachedCustomers(tenantId);
+              if (Array.isArray(cached) && cached.length > 0) {
+                const nextCached = cached.map((c) => {
+                  if (c._id !== cid) return c;
+                  const newDebt = Number((Number(c.totalDebt ?? c.netBalance ?? 0) + khataAmt).toFixed(2));
+                  const txs = Array.isArray(c.transactions) ? c.transactions : [];
+                  return {
+                    ...c,
+                    totalDebt: newDebt,
+                    netBalance: newDebt,
+                    totalUdhar: Number((Number(c.totalUdhar || 0) + khataAmt).toFixed(2)),
+                    transactions: [
+                      {
+                        _id: `tx_off_${Date.now()}`,
+                        type: 'UDHAR_GIVEN',
+                        amount: khataAmt,
+                        balanceAfter: newDebt,
+                        orderNumber: offlineOrder.orderNumber,
+                        notes:
+                          offlineOrder.paymentMethod === 'SPLIT'
+                            ? `Split Sale (Bill: Rs. ${Number(offlineOrder.grandTotal || 0).toLocaleString()}, Paid Now: Rs. ${Number(offlineOrder.paymentDetails?.cashAmount || 0).toLocaleString()}, Khata: Rs. ${khataAmt.toLocaleString()})`
+                            : 'POS Udhar Sale',
+                        date: new Date().toISOString(),
+                      },
+                      ...txs,
+                    ],
+                  };
+                });
+                await cacheCustomers(tenantId, nextCached);
+              }
+            }
+            localStorage.setItem('naveedpos_last_khata_update', String(Date.now()));
+          } catch (_) {}
           window.dispatchEvent(new CustomEvent('khata-updated', { detail: offlineOrder }));
         }
         try {
@@ -479,7 +564,22 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
           window.dispatchEvent(new CustomEvent('sale-completed', { detail: finishedOrder }));
           window.dispatchEvent(new CustomEvent('order-completed', { detail: finishedOrder }));
           window.dispatchEvent(new CustomEvent('dashboard-refresh', { detail: finishedOrder }));
-          if (finishedOrder.paymentMethod === 'KHATA') {
+          if (finishedOrder.paymentMethod === 'KHATA' || finishedOrder.paymentMethod === 'SPLIT') {
+            if (res.data?.customerKhata && tenantId) {
+              try {
+                const updatedK = res.data.customerKhata;
+                const cached = await getCachedCustomers(tenantId);
+                const base = Array.isArray(cached) ? cached : [];
+                const exists = base.some((c) => c._id === updatedK._id);
+                const nextCached = exists
+                  ? base.map((c) => (c._id === updatedK._id ? updatedK : c))
+                  : [updatedK, ...base];
+                await cacheCustomers(tenantId, nextCached);
+              } catch (_) {}
+            }
+            try {
+              localStorage.setItem('naveedpos_last_khata_update', String(Date.now()));
+            } catch (_) {}
             window.dispatchEvent(new CustomEvent('khata-updated', { detail: finishedOrder }));
           }
           try {
@@ -776,7 +876,7 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
           <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
             Select Payment Method (ادائیگی کا طریقہ)
           </label>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {/* 1. Cash (نقد) */}
             <button
               type="button"
@@ -784,7 +884,7 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
                 setPaymentMethod('CASH');
                 setErrorMsg('');
               }}
-              className={`p-3 rounded-2xl border flex flex-col items-center justify-center space-y-1 font-black text-xs transition active:scale-95 ${
+              className={`p-2.5 sm:p-3 rounded-2xl border flex flex-col items-center justify-center space-y-1 font-black text-xs transition active:scale-95 ${
                 paymentMethod === 'CASH'
                   ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 ring-2 ring-emerald-500/30 shadow-xs'
                   : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -801,7 +901,7 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
                 setPaymentMethod('CARD_DIGITAL');
                 setErrorMsg('');
               }}
-              className={`p-3 rounded-2xl border flex flex-col items-center justify-center space-y-1 font-black text-xs transition active:scale-95 ${
+              className={`p-2.5 sm:p-3 rounded-2xl border flex flex-col items-center justify-center space-y-1 font-black text-xs transition active:scale-95 ${
                 paymentMethod === 'CARD_DIGITAL' || paymentMethod === 'JAZZCASH_EASYPAISA' || paymentMethod === 'BANK'
                   ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 ring-2 ring-indigo-500/30 shadow-xs'
                   : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -812,22 +912,43 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
               <span className="text-[10px] text-slate-400 font-normal">کارڈ / ڈیجیٹل</span>
             </button>
 
-            {/* 3. Khata / Udhar (کھاتا - ادھار) */}
+            {/* 3. Full Khata / Udhar (مکمل کھاتا) */}
             <button
               type="button"
               onClick={() => {
                 setPaymentMethod('KHATA');
                 setErrorMsg('');
               }}
-              className={`p-3 rounded-2xl border flex flex-col items-center justify-center space-y-1 font-black text-xs transition active:scale-95 ${
+              className={`p-2.5 sm:p-3 rounded-2xl border flex flex-col items-center justify-center space-y-1 font-black text-xs transition active:scale-95 ${
                 paymentMethod === 'KHATA'
                   ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 ring-2 ring-amber-500/30 shadow-xs'
                   : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               <BookOpen className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-              <span>Khata / Udhar</span>
-              <span className="text-[10px] text-slate-400 font-normal">کھاتا - ادھار</span>
+              <span>Full Khata</span>
+              <span className="text-[10px] text-slate-400 font-normal">مکمل کھاتا</span>
+            </button>
+
+            {/* 4. Cash + Khata Partial Split (نقد + کھاتہ) */}
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentMethod('SPLIT');
+                if (!splitCash || Number(splitCash) >= grandTotal) {
+                  setSplitCash(Math.round(grandTotal / 2).toString());
+                }
+                setErrorMsg('');
+              }}
+              className={`p-2.5 sm:p-3 rounded-2xl border flex flex-col items-center justify-center space-y-1 font-black text-xs transition active:scale-95 ${
+                paymentMethod === 'SPLIT'
+                  ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 ring-2 ring-teal-500/30 shadow-xs'
+                  : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Split className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+              <span>Cash + Khata</span>
+              <span className="text-[10px] text-slate-400 font-normal">نقد + باقی کھاتہ</span>
             </button>
           </div>
         </div>
@@ -879,7 +1000,7 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
               </div>
             </div>
 
-            {/* Change Due Box */}
+            {/* Change Due Box + 1-Click Partial Cash -> Khata Shortcut */}
             <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center justify-between">
               <span className="text-xs font-bold text-slate-600 dark:text-slate-400">
                 Change to Return (واپسی رقم):
@@ -892,6 +1013,31 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
                 {formatCurrency(changeDue)}
               </span>
             </div>
+
+            {tenderedNum < grandTotal && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="text-xs text-amber-900 dark:text-amber-200">
+                  <span className="font-bold">
+                    Paid {formatCurrency(tenderedNum)} • Remaining {formatCurrency(remainingDue)}
+                  </span>
+                  <span className="block text-[11px] opacity-85">
+                    باقی رقم گاہک کے کھاتہ میں ڈالیں؟
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSplitCash(String(Math.max(0, tenderedNum)));
+                    setPaymentMethod('SPLIT');
+                    setErrorMsg('');
+                  }}
+                  className="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs shadow-xs flex items-center justify-center gap-1.5 flex-shrink-0 transition active:scale-95"
+                >
+                  <Split className="w-3.5 h-3.5" />
+                  <span>Put {formatCurrency(remainingDue)} in Khata</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -1059,14 +1205,77 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
         )}
 
         {/* ========================================================= */}
-        {/* PAYMENT DETAILS: KHATA / UDHAR (SMART REAL-TIME KHATA)    */}
+        {/* PAYMENT DETAILS: KHATA OR SPLIT (CASH + REMAINING KHATA)  */}
         {/* ========================================================= */}
-        {paymentMethod === 'KHATA' && (
+        {(paymentMethod === 'KHATA' || paymentMethod === 'SPLIT') && (
           <div className="bg-amber-50/70 dark:bg-amber-950/30 p-4 rounded-2xl border border-amber-200 dark:border-amber-900/60 space-y-3">
+            {paymentMethod === 'SPLIT' && (
+              <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-teal-300 dark:border-teal-800/70 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-teal-800 dark:text-teal-300 flex items-center gap-1.5">
+                    <Split className="w-4 h-4 text-teal-600" />
+                    <span>Cash Paid Now (آج وصول شدہ نقد رقم)</span>
+                  </span>
+                  <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                    Khata: {formatCurrency(splitRemainingNum)}
+                  </span>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    max={grandTotal}
+                    value={splitCash}
+                    onChange={(e) => setSplitCash(e.target.value)}
+                    placeholder="e.g. 2000"
+                    className="flex-1 px-3 py-2 text-lg font-black bg-slate-50 dark:bg-slate-800 border border-teal-300 dark:border-teal-700 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white font-mono"
+                  />
+                  <div className="flex flex-wrap items-center gap-1">
+                    {[
+                      { label: '50% Half', val: Math.round(grandTotal / 2) },
+                      { label: 'Rs. 1,000', val: Math.min(1000, grandTotal) },
+                      { label: 'Rs. 2,000', val: Math.min(2000, grandTotal) },
+                      { label: 'Rs. 5,000', val: Math.min(5000, grandTotal) },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setSplitCash(String(preset.val))}
+                        className="px-2.5 py-2 rounded-lg bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800 text-[11px] font-bold"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-1 text-center text-[11px]">
+                  <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                    <div className="text-slate-500 dark:text-slate-400">Total Bill</div>
+                    <div className="font-black text-slate-900 dark:text-white">{formatCurrency(grandTotal)}</div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                    <div className="text-emerald-700 dark:text-emerald-300">Paid Today</div>
+                    <div className="font-black text-emerald-700 dark:text-emerald-300">{formatCurrency(splitCashNum)}</div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
+                    <div className="text-amber-700 dark:text-amber-300">Added to Khata</div>
+                    <div className="font-black text-amber-700 dark:text-amber-300">{formatCurrency(splitRemainingNum)}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2 text-xs font-black text-amber-900 dark:text-amber-300">
                 <BookOpen className="w-4 h-4 text-amber-600" />
-                <span>Customer Khata Ledger (کھاتا - ادھار فروخت)</span>
+                <span>
+                  {paymentMethod === 'SPLIT'
+                    ? 'Select Customer for Remaining Khata Balance (کھاتہ دار منتخب کریں)'
+                    : 'Customer Khata Ledger (کھاتا - ادھار فروخت)'}
+                </span>
               </div>
               <button
                 type="button"
@@ -1247,8 +1456,12 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
                   <span className="font-semibold">{formatCurrency(khataCurrentDebt)}</span>
                 </div>
                 <div className="flex justify-between text-amber-700 dark:text-amber-400 font-bold">
-                  <span>+ This Bill Added (نیا بل شامل):</span>
-                  <span>+{formatCurrency(grandTotal)}</span>
+                  <span>
+                    {paymentMethod === 'SPLIT'
+                      ? '+ Remaining Added to Khata (باقی کھاتہ ادھار):'
+                      : '+ This Bill Added (نیا بل شامل):'}
+                  </span>
+                  <span>+{formatCurrency(khataAddAmount)}</span>
                 </div>
                 <div className="flex justify-between font-black text-slate-900 dark:text-white pt-1 border-t border-slate-200 dark:border-slate-800">
                   <span>Total New Balance Due (کل بقایا رقم):</span>
@@ -1272,7 +1485,7 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
         )}
 
         {/* Walk-in Customer Info (For Cash/JazzCash/Bank) */}
-        {paymentMethod !== 'KHATA' && (
+        {paymentMethod !== 'KHATA' && paymentMethod !== 'SPLIT' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
@@ -1323,11 +1536,13 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
           </button>
           <button
             type="button"
-            disabled={isProcessing || (paymentMethod === 'KHATA' && isKhataLimitExceeded)}
+            disabled={isProcessing || ((paymentMethod === 'KHATA' || paymentMethod === 'SPLIT') && isKhataLimitExceeded)}
             onClick={() => handleProcessOrder()}
             className={`w-full sm:w-2/3 min-h-[46px] py-3 px-4 disabled:opacity-50 text-white font-extrabold rounded-xl text-sm shadow-md flex items-center justify-center space-x-2 active:scale-[0.97] transition ${
               paymentMethod === 'KHATA'
                 ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-500/20'
+                : paymentMethod === 'SPLIT'
+                ? 'bg-teal-600 hover:bg-teal-700 shadow-teal-500/20'
                 : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
             }`}
           >
@@ -1339,6 +1554,8 @@ const PaymentModal = ({ isOpen, onClose, onOrderCompleted }) => {
                 <span>
                   {paymentMethod === 'KHATA'
                     ? 'Confirm Khata (Udhar) Sale'
+                    : paymentMethod === 'SPLIT'
+                    ? `Confirm (${formatCurrency(splitCashNum)} Cash + ${formatCurrency(splitRemainingNum)} Khata)`
                     : 'Confirm & Complete Sale'}
                 </span>
               </>

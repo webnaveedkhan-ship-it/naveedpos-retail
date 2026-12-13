@@ -74,7 +74,9 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
   const effectiveRole = (effectiveUser?.role || '').toUpperCase();
   const effectiveEmail = (effectiveUser?.email || '').toLowerCase();
   const isSuperAdmin =
-    (effectiveEmail === 'web.naveedkhan@gmail.com' || effectiveEmail === 'naveed@naveedpos.com') &&
+    (effectiveEmail === 'web.naveedkhan@gmail.com' ||
+      effectiveEmail === 'web.naveedkha@gmail.com' ||
+      effectiveEmail === 'naveed@naveedpos.com') &&
     (effectiveRole === 'SUPER_ADMIN' || effectiveRole === 'SUPERADMIN') &&
     !effectiveUser?.tenantId &&
     effectiveUser?.businessType !== 'RESTAURANT_CAFE' &&
@@ -134,7 +136,9 @@ const RootRedirect = () => {
   const effectiveRole = (effectiveUser?.role || '').toUpperCase();
   const effectiveEmail = (effectiveUser?.email || '').toLowerCase();
   const isSuperAdmin =
-    (effectiveEmail === 'web.naveedkhan@gmail.com' || effectiveEmail === 'naveed@naveedpos.com') &&
+    (effectiveEmail === 'web.naveedkhan@gmail.com' ||
+      effectiveEmail === 'web.naveedkha@gmail.com' ||
+      effectiveEmail === 'naveed@naveedpos.com') &&
     (effectiveRole === 'SUPER_ADMIN' || effectiveRole === 'SUPERADMIN') &&
     !effectiveUser?.tenantId &&
     effectiveUser?.businessType !== 'RESTAURANT_CAFE' &&

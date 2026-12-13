@@ -67,8 +67,6 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
       label: 'Payment Approvals',
       icon: CreditCard,
       iconColor: 'text-amber-500 dark:text-amber-400',
-      badge: 'Slips',
-      badgeColor: 'bg-amber-500 text-slate-950 font-black',
     },
     {
       to: '/super-admin/broadcast',

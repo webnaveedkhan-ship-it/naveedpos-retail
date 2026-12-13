@@ -120,7 +120,7 @@ const SuperAdminLayout = () => {
       isMounted = false;
       window.removeEventListener('naveedpos_superadmin_refresh', loadLiveBadges);
     };
-  }, [location.pathname]);
+  }, []);
 
   // Lock body scroll when mobile off-canvas drawer is open
   useEffect(() => {

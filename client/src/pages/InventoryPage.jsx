@@ -30,29 +30,10 @@ import {
   X,
 } from 'lucide-react';
 
-const getIndustryBadge = (bType) => {
-  switch ((bType || '').toUpperCase()) {
-    case 'FOOTWEAR':
-      return { label: '👟 Shoes', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' };
-    case 'GARMENTS':
-      return { label: '👕 Garments', cls: 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300' };
-    case 'PERFUME':
-      return { label: '🧪 Perfume', cls: 'bg-pink-100 text-pink-800 dark:bg-pink-950/60 dark:text-pink-300' };
-    case 'COSMETICS':
-      return { label: '💄 Cosmetics', cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300' };
-    case 'PHARMACY':
-      return { label: '💊 Pharmacy', cls: 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300' };
-    case 'WHOLESALE':
-      return { label: '📦 Wholesale', cls: 'bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300' };
-    case 'RESTAURANT':
-    case 'RESTAURANT_CAFE':
-      return { label: '🍔 Restaurant', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' };
-    case 'SUPERMARKET':
-    case 'GENERAL_STORE':
-    default:
-      return { label: '🛒 Supermarket', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' };
-  }
-};
+const getIndustryBadge = () => ({
+  label: '🛒 Supermart & Cash & Carry',
+  cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
+});
 
 const InventoryPage = () => {
   const { user, isAdmin, businessType: authBusinessType } = useAuth();
@@ -62,8 +43,16 @@ const InventoryPage = () => {
   const [categories, setCategories] = useState(['All']);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   // Pagination
   const [page, setPage] = useState(1);
@@ -241,7 +230,7 @@ const InventoryPage = () => {
       const params = {
         page,
         limit: 15,
-        search: searchTerm,
+        search: debouncedSearch,
         category: selectedCategory !== 'All' ? selectedCategory : undefined,
         businessType: activeBusinessType,
         lowStock: lowStockOnly ? 'true' : 'false',
@@ -262,7 +251,7 @@ const InventoryPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, searchTerm, selectedCategory, activeBusinessType, lowStockOnly]);
+  }, [page, debouncedSearch, selectedCategory, activeBusinessType, lowStockOnly]);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -512,7 +501,7 @@ const InventoryPage = () => {
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
         {/* Mobile View: Cards */}
         <div className="block md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-          {loading ? (
+          {loading && safeProducts.length === 0 ? (
             <div className="p-8 text-center text-slate-400 text-xs">
               <div className="w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
               Loading inventory records...
@@ -674,7 +663,7 @@ const InventoryPage = () => {
               <tr>
                 <th className="py-3.5 px-4">Item Details</th>
                 <th className="py-3.5 px-4">SKU / Barcode</th>
-                <th className="py-3.5 px-4">Industry / Cat.</th>
+                <th className="py-3.5 px-4">Category</th>
                 <th className="py-3.5 px-4">Price</th>
                 {isAdmin && <th className="py-3.5 px-4">Cost Price</th>}
                 {isAdmin && <th className="py-3.5 px-4">Margin</th>}
@@ -683,7 +672,7 @@ const InventoryPage = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {loading ? (
+              {loading && safeProducts.length === 0 ? (
                 <tr>
                   <td colSpan="8" className="py-12 text-center text-slate-400">
                     <div className="w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />

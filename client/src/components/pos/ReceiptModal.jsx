@@ -2,8 +2,22 @@ import React, { useState, useEffect } from 'react';
 import Modal from '../common/Modal';
 import { formatCurrency, CURRENCY_SYMBOL } from '../../utils/currency';
 import { useAuth } from '../../context/AuthContext';
-import { Printer, CheckCircle2, RotateCcw, MessageSquare, Send, Smartphone, Lock, UtensilsCrossed } from 'lucide-react';
-import { getWhatsAppReceiptUrl, normalizeWhatsAppPhone } from '../../utils/whatsapp';
+import {
+  Printer,
+  CheckCircle2,
+  RotateCcw,
+  MessageSquare,
+  Send,
+  Smartphone,
+  Lock,
+  UtensilsCrossed,
+  ImageDown,
+  ExternalLink,
+  Copy,
+  Check,
+} from 'lucide-react';
+import { getWhatsAppReceiptUrl, buildWhatsAppReceiptText, normalizeWhatsAppPhone } from '../../utils/whatsapp';
+import { createReceiptPngFile } from '../../utils/receiptImage';
 
 const formatReceiptDate = (dateVal) => {
   const d = new Date(dateVal || Date.now());
@@ -20,15 +34,20 @@ const formatReceiptDate = (dateVal) => {
 
 const ReceiptModal = ({ isOpen, onClose, order, initialTab = 'RECEIPT' }) => {
   const { user, tenantName, planLimits } = useAuth();
-  const [customPhone, setCustomPhone] = useState('');
-  const [showPhoneInput, setShowPhoneInput] = useState(false);
+  const [customPhone, setCustomPhone] = useState(order?.customer?.phone || '');
   const [activeView, setActiveView] = useState(initialTab || 'RECEIPT');
+  const [waNotice, setWaNotice] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [isExportingImage, setIsExportingImage] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setActiveView(order?.isKotPreview ? 'KOT' : initialTab || 'RECEIPT');
+      setCustomPhone(order?.customer?.phone || '');
+      setWaNotice('');
+      setCopiedLink(false);
     }
-  }, [isOpen, initialTab, order?._id, order?.isKotPreview]);
+  }, [isOpen, initialTab, order?._id, order?.isKotPreview, order?.customer?.phone]);
 
   if (!order) return null;
 
@@ -63,9 +82,20 @@ const ReceiptModal = ({ isOpen, onClose, order, initialTab = 'RECEIPT' }) => {
 
   const rawMethod = (order.paymentMethod || 'CASH').toUpperCase();
   const isKhata = rawMethod === 'KHATA';
+  const isSplitKhata = rawMethod === 'SPLIT';
+  const paidTodayAmount = isKhata
+    ? 0
+    : isSplitKhata
+    ? Number(order.paymentDetails?.cashAmount ?? order.paymentDetails?.cashTendered ?? 0)
+    : Number(order.paymentDetails?.cashTendered || order.grandTotal || 0);
+  const khataAddedAmount = isKhata
+    ? Number(order.grandTotal || 0)
+    : Number(order.paymentDetails?.khataAmount || 0);
   const paymentModeText =
     rawMethod === 'CASH'
       ? 'CASH (نقد)'
+      : rawMethod === 'SPLIT'
+      ? 'CASH + KHATA (نقد + کھاتہ)'
       : rawMethod === 'JAZZCASH_EASYPAISA' || rawMethod === 'JAZZCASH' || rawMethod === 'EASYPAISA'
       ? `${order.paymentDetails?.walletType || 'MOBILE WALLET'}`
       : rawMethod === 'BANK' || rawMethod === 'BANK_TRANSFER'
@@ -77,17 +107,60 @@ const ReceiptModal = ({ isOpen, onClose, order, initialTab = 'RECEIPT' }) => {
       : rawMethod;
 
   const defaultPhone = order.customer?.phone || '';
-  const effectivePhone = customPhone || defaultPhone;
+  const effectivePhone = customPhone.trim() || defaultPhone;
   const normalizedPhone = normalizeWhatsAppPhone(effectivePhone);
+  const whatsappUrl = getWhatsAppReceiptUrl(order, storeName, effectivePhone);
+  const allowWhatsApp = planLimits?.allowWhatsApp !== false;
 
-  const handleShareWhatsApp = (e) => {
-    e.preventDefault();
-    if (!effectivePhone && !showPhoneInput) {
-      setShowPhoneInput(true);
-      return;
+  const handleCopyWhatsAppLink = () => {
+    try {
+      navigator.clipboard?.writeText(whatsappUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {}
+  };
+
+  const handleShareReceiptPicture = async () => {
+    try {
+      setIsExportingImage(true);
+      const { file, dataUrl, filename } = await createReceiptPngFile(order, storeName, paymentModeText);
+      const receiptText = buildWhatsAppReceiptText(order, storeName);
+
+      // Try native share sheet with PNG file first (mobile Chrome/Android/iOS/Edge)
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: `Receipt #${order.orderNumber || ''} - ${storeName}`,
+            text: receiptText,
+          });
+          setWaNotice('Receipt picture shared via device share sheet.');
+          return;
+        } catch (shareErr) {
+          if (shareErr?.name === 'AbortError') return;
+        }
+      }
+
+      // Desktop fallback: download crisp PNG receipt image + open direct WhatsApp customer link
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+      setWaNotice(
+        normalizedPhone
+          ? `Downloaded "${filename}" & opened WhatsApp chat (+${normalizedPhone}). Attach or paste the receipt picture in chat.`
+          : `Downloaded "${filename}" & opened WhatsApp. Pick your customer contact and attach the picture.`
+      );
+    } catch (err) {
+      setWaNotice('Could not generate receipt picture. Opening WhatsApp digital text link instead.');
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    } finally {
+      setIsExportingImage(false);
     }
-    const url = getWhatsAppReceiptUrl(order, storeName, effectivePhone);
-    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -474,7 +547,7 @@ const ReceiptModal = ({ isOpen, onClose, order, initialTab = 'RECEIPT' }) => {
             )}
 
             {/* Khata & B2B Party Running Balance Equation */}
-            {(isKhata || order.paymentDetails?.previousDebt !== undefined || order.paymentDetails?.balanceAfter !== undefined || order.shopName) && (
+            {(isKhata || isSplitKhata || order.paymentDetails?.previousDebt !== undefined || order.paymentDetails?.balanceAfter !== undefined || order.shopName) && (
               <div className="mt-1 pt-1 border-t border-dashed border-black text-[10px] space-y-0.5">
                 <div className="font-bold text-center border-b border-dotted border-black/40 pb-0.5 mb-0.5">
                   --- PARTY RUNNING BALANCE STATEMENT ---
@@ -491,8 +564,14 @@ const ReceiptModal = ({ isOpen, onClose, order, initialTab = 'RECEIPT' }) => {
                 </div>
                 <div className="flex justify-between">
                   <span>Paid Today (- آج وصولی):</span>
-                  <span>{formatCurrency(isKhata ? 0 : (order.paymentDetails?.cashTendered || order.grandTotal))}</span>
+                  <span>{formatCurrency(paidTodayAmount)}</span>
                 </div>
+                {khataAddedAmount > 0 && isSplitKhata && (
+                  <div className="flex justify-between font-bold">
+                    <span>Added to Khata (کھاتہ میں شامل):</span>
+                    <span>{formatCurrency(khataAddedAmount)}</span>
+                  </div>
+                )}
                 {order.paymentDetails?.balanceAfter !== undefined && (
                   <div className="flex justify-between font-black text-[11px] border-t border-dotted border-black pt-0.5">
                     <span>Net Balance (کل باقی رقم):</span>
@@ -516,64 +595,88 @@ const ReceiptModal = ({ isOpen, onClose, order, initialTab = 'RECEIPT' }) => {
           )}
         </div>
 
-        {/* WhatsApp Receipt Quick-Share (Hidden during print) */}
-        {!planLimits?.allowWhatsApp ? (
+        {/* WhatsApp Digital Receipt & Direct Picture Share (Hidden during print) */}
+        {!allowWhatsApp ? (
           <div className="no-print bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 rounded-xl flex items-center justify-between text-xs">
             <div className="flex items-center space-x-2 text-slate-600 dark:text-slate-400">
               <Lock className="w-4 h-4 text-slate-400" />
               <span>WhatsApp Digital Receipts</span>
             </div>
             <span className="text-[10px] font-bold text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800">
-              Standard & Premium Feature
+              Standard, Premium &amp; 14-Day Trial
             </span>
           </div>
         ) : (
-          <div className="no-print bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 p-3 rounded-xl space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                <MessageSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span>Share Receipt via WhatsApp</span>
+          <div className="no-print bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 p-3.5 rounded-xl space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center space-x-2 text-xs font-extrabold text-emerald-900 dark:text-emerald-300">
+                <MessageSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                <span>WhatsApp Digital Receipt</span>
               </div>
-              {defaultPhone ? (
-                <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
-                  {defaultPhone}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowPhoneInput(!showPhoneInput)}
-                  className="text-[11px] text-emerald-700 dark:text-emerald-400 hover:underline font-semibold"
-                >
-                  {showPhoneInput ? 'Cancel' : '+ Add Number'}
-                </button>
-              )}
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                Direct Customer Link
+              </span>
             </div>
 
-            {(showPhoneInput || !defaultPhone) && (
-              <div className="flex items-center space-x-2 pt-1">
-                <div className="relative flex-1">
-                  <Smartphone className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="tel"
-                    value={customPhone}
-                    onChange={(e) => setCustomPhone(e.target.value)}
-                    placeholder="e.g. 0300 1234567"
-                    className="w-full pl-8 pr-3 py-2 text-base sm:text-xs bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg outline-none font-mono text-slate-900 dark:text-white"
-                  />
-                </div>
+            {/* Always-visible Customer WhatsApp Number Input */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Smartphone className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-emerald-600 dark:text-emerald-400" />
+                <input
+                  type="tel"
+                  value={customPhone}
+                  onChange={(e) => setCustomPhone(e.target.value)}
+                  placeholder="Customer WhatsApp # (e.g. 0300 1234567)"
+                  className="w-full pl-8 pr-3 py-2 text-sm sm:text-xs bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg outline-none focus:ring-2 focus:ring-emerald-500/30 font-mono text-slate-900 dark:text-white"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyWhatsAppLink}
+                title="Copy Direct WhatsApp Link"
+                className="px-2.5 py-2 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/40 text-xs font-bold flex items-center gap-1 flex-shrink-0"
+              >
+                {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span className="hidden sm:inline">{copiedLink ? 'Copied' : 'Link'}</span>
+              </button>
+            </div>
+
+            {normalizedPhone && (
+              <div className="flex items-center justify-between text-[10px] font-mono text-emerald-800 dark:text-emerald-300 bg-white/80 dark:bg-slate-900/60 px-2.5 py-1 rounded-md border border-emerald-200/70 dark:border-emerald-800/40">
+                <span className="truncate">Direct Link: https://wa.me/{normalizedPhone}</span>
+                <ExternalLink className="w-3 h-3 flex-shrink-0 ml-1" />
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => handleShareWhatsApp()}
-              className="w-full min-h-[44px] py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center space-x-2 active:scale-[0.98] transition"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>
-                {normalizedPhone ? `Send Receipt to WhatsApp (${normalizedPhone})` : 'Open in WhatsApp'}
-              </span>
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[42px] py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition text-center"
+              >
+                <Send className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate">
+                  {normalizedPhone ? `Send to +${normalizedPhone}` : 'Send via WhatsApp'}
+                </span>
+              </a>
+
+              <button
+                type="button"
+                onClick={handleShareReceiptPicture}
+                disabled={isExportingImage}
+                className="min-h-[42px] py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition disabled:opacity-60"
+              >
+                <ImageDown className="w-3.5 h-3.5 flex-shrink-0" />
+                <span>{isExportingImage ? 'Creating Picture...' : 'Send Receipt Picture'}</span>
+              </button>
+            </div>
+
+            {waNotice && (
+              <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-900/40 px-2.5 py-1.5 rounded-lg">
+                {waNotice}
+              </p>
+            )}
           </div>
         )}
 

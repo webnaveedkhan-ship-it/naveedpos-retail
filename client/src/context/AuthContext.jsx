@@ -84,7 +84,7 @@ export const AuthProvider = ({ children }) => {
             const r = (serverUser.role || '').toUpperCase();
             const em = (serverUser.email || '').toLowerCase();
             const isMaster =
-              (em === 'web.naveedkhan@gmail.com' || em === 'naveed@naveedpos.com') &&
+              (em === 'web.naveedkhan@gmail.com' || em === 'web.naveedkha@gmail.com' || em === 'naveed@naveedpos.com') &&
               (r === 'SUPER_ADMIN' || r === 'SUPERADMIN') &&
               !serverUser.tenantId &&
               serverUser.businessType !== 'RESTAURANT_CAFE' &&
@@ -135,7 +135,7 @@ export const AuthProvider = ({ children }) => {
     const r = (rawUser.role || '').toUpperCase();
     const em = (rawUser.email || '').toLowerCase();
     const isMaster =
-      (em === 'web.naveedkhan@gmail.com' || em === 'naveed@naveedpos.com') &&
+      (em === 'web.naveedkhan@gmail.com' || em === 'web.naveedkha@gmail.com' || em === 'naveed@naveedpos.com') &&
       (r === 'SUPER_ADMIN' || r === 'SUPERADMIN') &&
       !rawUser.tenantId &&
       rawUser.businessType !== 'RESTAURANT_CAFE' &&
@@ -292,13 +292,29 @@ export const AuthProvider = ({ children }) => {
       if (!localStorage.getItem('impersonatingFrom')) {
         localStorage.setItem('impersonatingFrom', JSON.stringify({ token, user }));
       }
-      const { token: receivedToken, user: receivedUser } = res.data;
+      const { token: receivedToken, user: receivedUser, tenant: receivedTenant } = res.data;
+      const mergedUser = {
+        ...receivedUser,
+        tenantPlan: receivedUser?.tenantPlan || receivedTenant?.plan || 'trial',
+        tenantStatus: receivedUser?.tenantStatus || receivedTenant?.status || 'active',
+        businessType: 'SUPERMARKET',
+        planLimits: receivedUser?.planLimits || receivedTenant?.planLimits || null,
+        subscriptionExpiresAt: receivedUser?.subscriptionExpiresAt || receivedTenant?.subscriptionExpiresAt || null,
+        enabledFeatures: receivedUser?.enabledFeatures || receivedTenant?.enabledFeatures,
+      };
+      const impStoreName =
+        receivedUser?.tenantName || receivedUser?.storeName || receivedTenant?.name || 'Supermart Store';
       setToken(receivedToken);
-      setUser(receivedUser);
+      setUser(mergedUser);
+      setTenantName(impStoreName);
+      setBusinessTypeState('SUPERMARKET');
       setIsImpersonating(true);
       localStorage.setItem('token', receivedToken);
-      localStorage.setItem('user', JSON.stringify(receivedUser));
-      return receivedUser;
+      localStorage.setItem('user', JSON.stringify(mergedUser));
+      localStorage.setItem('naveedpos_tenant_name', impStoreName);
+      localStorage.setItem('naveedpos_business_type', 'SUPERMARKET');
+      localStorage.removeItem('naveedpos_demo_override_btype');
+      return mergedUser;
     }
   };
 
@@ -332,23 +348,26 @@ export const AuthProvider = ({ children }) => {
       setIsImpersonating(false);
       setTenantName('My Store');
       setBusinessTypeState('GENERAL_STORE');
+      const keysToRemove = [
+        'token',
+        'user',
+        'impersonatingFrom',
+        'naveedpos_tenant_name',
+        'naveedpos_business_type',
+        'naveedpos_demo_override_btype',
+        'naveedpos_session_time',
+        'naveedpos_cart',
+        'activeCategory',
+        'naveedpos_sa_cache_v1',
+      ];
+      keysToRemove.forEach((k) => {
+        try {
+          localStorage.removeItem(k);
+        } catch {}
+      });
       try {
-        localStorage.clear();
         sessionStorage.clear();
-      } catch (clearErr) {
-        const keysToRemove = [
-          'token',
-          'user',
-          'impersonatingFrom',
-          'naveedpos_tenant_name',
-          'naveedpos_business_type',
-          'naveedpos_demo_override_btype',
-          'naveedpos_session_time',
-          'naveedpos_cart',
-          'activeCategory',
-        ];
-        keysToRemove.forEach((k) => localStorage.removeItem(k));
-      }
+      } catch {}
       window.location.href = '/login';
     }
   };
@@ -374,7 +393,9 @@ export const AuthProvider = ({ children }) => {
   // Strictly requires user.email === 'web.naveedkhan@gmail.com' AND user.role === 'SUPER_ADMIN' AND no tenantId.
   // Store owners, retail managers, and cashiers are NEVER treated as Super Admin.
   const isSuperAdmin =
-    (userEmail === 'web.naveedkhan@gmail.com' || userEmail === 'naveed@naveedpos.com') &&
+    (userEmail === 'web.naveedkhan@gmail.com' ||
+      userEmail === 'web.naveedkha@gmail.com' ||
+      userEmail === 'naveed@naveedpos.com') &&
     (userRole === 'SUPER_ADMIN' || userRole === 'SUPERADMIN') &&
     !user?.tenantId &&
     user?.businessType !== 'RESTAURANT_CAFE' &&
@@ -382,24 +403,60 @@ export const AuthProvider = ({ children }) => {
     user?.businessType !== 'WHOLESALE';
   const isStoreAdmin = !isSuperAdmin && userRole !== 'CASHIER';
   const isCashier = userRole === 'CASHIER';
-  const tenantPlan = user?.tenantPlan || (isSuperAdmin ? 'premium' : 'trial');
-  const planLimits = user?.planLimits || (isSuperAdmin ? {
-    allowBarcodeGen: true,
-    allowWhatsApp: true,
-    allowDrawerReconciliation: true,
-    allowFractionalUnits: true,
-    allowBackupExport: true,
-    maxProducts: 999999,
-    maxKhataCustomers: 999999,
-  } : {
-    allowBarcodeGen: true,
-    allowWhatsApp: true,
-    allowDrawerReconciliation: true,
-    allowFractionalUnits: true,
-    allowBackupExport: true,
-    maxProducts: 1500,
-    maxKhataCustomers: 999999,
-  });
+  const tenantPlan = user?.tenantPlan || user?.plan || user?.tenant?.plan || (isSuperAdmin ? 'premium' : 'trial');
+  const normPlan = String(tenantPlan).toLowerCase();
+  const isTrialOrPremium =
+    isSuperAdmin ||
+    normPlan === 'trial' ||
+    normPlan === 'premium' ||
+    normPlan === 'supermart_enterprise' ||
+    normPlan === 'yearly' ||
+    String(user?.tenantStatus || user?.status || '').toLowerCase() === 'trial';
+
+  const canonicalPlanLimits = isTrialOrPremium
+    ? {
+        allowBarcodeGen: true,
+        allowWhatsApp: true,
+        allowDrawerReconciliation: true,
+        allowFractionalUnits: true,
+        allowBackupExport: true,
+        allowCsvExport: true,
+        allowSupplierGrn: true,
+        allowMultiCounter: true,
+        maxProducts: 999999,
+        maxKhataCustomers: 999999,
+      }
+    : {
+        allowBarcodeGen: true,
+        allowWhatsApp: true,
+        allowDrawerReconciliation: true,
+        allowFractionalUnits: true,
+        allowBackupExport: false,
+        allowCsvExport: true,
+        allowSupplierGrn: false,
+        allowMultiCounter: false,
+        maxProducts: 3500,
+        maxKhataCustomers: 10000,
+      };
+
+  const serverLimits = user?.planLimits;
+  const isLegacyStaleLimit =
+    normPlan === 'trial' ||
+    (serverLimits &&
+      (serverLimits.maxProducts === 1500 || serverLimits.maxProducts === 300) &&
+      (serverLimits.maxKhataCustomers === 50 || serverLimits.maxKhataCustomers === 10000));
+
+  const planLimits = {
+    ...canonicalPlanLimits,
+    maxProducts:
+      !isLegacyStaleLimit && typeof serverLimits?.maxProducts === 'number' && serverLimits.maxProducts > 0
+        ? serverLimits.maxProducts
+        : canonicalPlanLimits.maxProducts,
+    maxKhataCustomers:
+      !isLegacyStaleLimit && typeof serverLimits?.maxKhataCustomers === 'number' && serverLimits.maxKhataCustomers > 0
+        ? serverLimits.maxKhataCustomers
+        : canonicalPlanLimits.maxKhataCustomers,
+  };
 
   const activeBusinessType = normalizeBusinessType(
     user?.businessType || businessType || 'GENERAL_STORE'

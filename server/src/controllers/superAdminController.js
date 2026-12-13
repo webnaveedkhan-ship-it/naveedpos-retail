@@ -14,7 +14,7 @@ const Purchase = require('../models/Purchase');
 const CashDrawerReconciliation = require('../models/CashDrawerReconciliation');
 const PlatformSetting = require('../models/PlatformSetting');
 const memoryStore = require('../config/memoryStore');
-const { SUBSCRIPTION_PLANS, getPlanLimits } = require('../config/plans');
+const { SUBSCRIPTION_PLANS, getPlanLimits, resolveEffectivePlanLimits } = require('../config/plans');
 const {
   normalizePlatformSettings,
   loadPlatformSettings,
@@ -22,6 +22,208 @@ const {
 } = require('../utils/platformSettingsHelper');
 
 const isMemoryMode = () => Boolean(global.useMemoryStore || !mongoose.connection || mongoose.connection.readyState !== 1);
+
+// Ultra-fast short-TTL response cache (20s) invalidated automatically on every tenant/payment/plan write
+const SA_CACHE_TTL_MS = 20000;
+const getSaCacheStore = () => {
+  if (!global.__naveedposSuperAdminCache) {
+    global.__naveedposSuperAdminCache = {
+      metrics: new Map(),
+      tenants: new Map(),
+    };
+  }
+  return global.__naveedposSuperAdminCache;
+};
+const invalidateSuperAdminCache = () => {
+  const store = getSaCacheStore();
+  store.metrics.clear();
+  store.tenants.clear();
+};
+global.invalidateSuperAdminCache = invalidateSuperAdminCache;
+
+const DEFAULT_SUPERMART_FEATURES = {
+  looseKgBilling: true,
+  batchExpiryAlerts: true,
+  urduThermalReceipts: true,
+  barcodeStickerPrinting: true,
+  smartKhata: true,
+};
+
+const normalizeSupermartFeatures = (raw = {}, limits = {}) => ({
+  looseKgBilling:
+    raw?.looseKgBilling !== undefined
+      ? Boolean(raw.looseKgBilling)
+      : limits?.allowFractionalUnits !== false,
+  batchExpiryAlerts:
+    raw?.batchExpiryAlerts !== undefined ? Boolean(raw.batchExpiryAlerts) : true,
+  urduThermalReceipts:
+    raw?.urduThermalReceipts !== undefined ? Boolean(raw.urduThermalReceipts) : true,
+  barcodeStickerPrinting:
+    raw?.barcodeStickerPrinting !== undefined
+      ? Boolean(raw.barcodeStickerPrinting)
+      : limits?.allowBarcodeGen !== false,
+  smartKhata:
+    raw?.smartKhata !== undefined ? Boolean(raw.smartKhata) : true,
+});
+
+const DEFAULT_STARTER_CATALOG = [
+  {
+    id: 'cat_oil_5l',
+    title: 'Dalda Cooking Oil 5 Liter Tin',
+    barcode: '8961001001015',
+    category: 'Grocery & Staples',
+    unit: 'Piece',
+    costPrice: 2380,
+    sellingPrice: 2620,
+    stockQuantity: 45,
+    expiryDays: 240,
+  },
+  {
+    id: 'cat_tapal_900g',
+    title: 'Tapal Danedar Tea 900g Pouch',
+    barcode: '8961002002028',
+    category: 'Grocery & Staples',
+    unit: 'Pack',
+    costPrice: 1320,
+    sellingPrice: 1490,
+    stockQuantity: 60,
+    expiryDays: 365,
+  },
+  {
+    id: 'cat_sugar_kg',
+    title: 'White Refined Sugar (Loose Scale)',
+    barcode: '8961003003018',
+    category: 'Grocery & Staples',
+    unit: 'Kg',
+    costPrice: 138,
+    sellingPrice: 155,
+    stockQuantity: 250,
+    expiryDays: 365,
+  },
+  {
+    id: 'cat_rice_5kg',
+    title: 'Guard Super Basmati Rice 5 Kg Bag',
+    barcode: '8961004004015',
+    category: 'Grocery & Staples',
+    unit: 'Pack',
+    costPrice: 1620,
+    sellingPrice: 1850,
+    stockQuantity: 40,
+    expiryDays: 300,
+  },
+  {
+    id: 'cat_shan_masala',
+    title: 'Shan Bombay Biryani Masala 50g',
+    barcode: '8961005005012',
+    category: 'Spices & Condiments',
+    unit: 'Pack',
+    costPrice: 110,
+    sellingPrice: 130,
+    stockQuantity: 120,
+    expiryDays: 320,
+  },
+  {
+    id: 'cat_milk_1l',
+    title: 'Olpers Full Cream Milk 1 Liter Pack',
+    barcode: '8961006006019',
+    category: 'Dairy & Bakery',
+    unit: 'Liter',
+    costPrice: 270,
+    sellingPrice: 295,
+    stockQuantity: 96,
+    expiryDays: 90,
+  },
+  {
+    id: 'cat_surf_1kg',
+    title: 'Surf Excel Washing Powder 1 Kg',
+    barcode: '8961007007016',
+    category: 'Household & Detergents',
+    unit: 'Pack',
+    costPrice: 540,
+    sellingPrice: 620,
+    stockQuantity: 55,
+    expiryDays: 365,
+  },
+  {
+    id: 'cat_pepsi_15l',
+    title: 'Pepsi Cola 1.5 Liter Bottle',
+    barcode: '8961008008013',
+    category: 'Beverages & Juices',
+    unit: 'Piece',
+    costPrice: 175,
+    sellingPrice: 200,
+    stockQuantity: 144,
+    expiryDays: 180,
+  },
+  {
+    id: 'cat_bread_lg',
+    title: 'Dawn Milky Bread Large',
+    barcode: '8961009009010',
+    category: 'Dairy & Bakery',
+    unit: 'Piece',
+    costPrice: 185,
+    sellingPrice: 215,
+    stockQuantity: 28,
+    expiryDays: 5,
+  },
+  {
+    id: 'cat_lux_3pk',
+    title: 'Lux Soft Glow Soap 3-Pack Bundle',
+    barcode: '8961010010016',
+    category: 'Household & Detergents',
+    unit: 'Pack',
+    costPrice: 345,
+    sellingPrice: 390,
+    stockQuantity: 72,
+    expiryDays: 365,
+  },
+];
+
+const sanitizeStarterItem = (raw = {}, idx = 0) => ({
+  id: String(raw.id || raw._id || `cat_${Date.now()}_${idx}`),
+  title: String(raw.title || raw.name || 'Supermart Item').trim(),
+  barcode: String(raw.barcode || raw.sku || `89610${String(100000 + idx)}`).trim(),
+  category: String(raw.category || 'Grocery & Staples').trim(),
+  unit: String(raw.unit || 'Piece').trim(),
+  costPrice: Math.max(0, Number(raw.costPrice || 0)),
+  sellingPrice: Math.max(0, Number(raw.sellingPrice || raw.price || 0)),
+  stockQuantity: Math.max(0, Number(raw.stockQuantity || 25)),
+  expiryDays: Math.max(0, Number(raw.expiryDays || 180)),
+});
+
+const getStarterCatalogList = async () => {
+  if (isMemoryMode()) {
+    if (!Array.isArray(memoryStore.starterCatalog)) {
+      memoryStore.starterCatalog = DEFAULT_STARTER_CATALOG.map((item, i) => sanitizeStarterItem(item, i));
+    }
+    return memoryStore.starterCatalog;
+  }
+  const doc = await PlatformSetting.findOne({ key: 'default' }).select('starterCatalog').lean();
+  if (doc && Array.isArray(doc.starterCatalog)) {
+    return doc.starterCatalog.map((item, i) => sanitizeStarterItem(item, i));
+  }
+  const seeded = DEFAULT_STARTER_CATALOG.map((item, i) => sanitizeStarterItem(item, i));
+  await PlatformSetting.findOneAndUpdate(
+    { key: 'default' },
+    { $set: { starterCatalog: seeded } },
+    { upsert: true }
+  );
+  return seeded;
+};
+
+const saveStarterCatalogList = async (items = []) => {
+  const sanitized = items.map((item, i) => sanitizeStarterItem(item, i));
+  if (isMemoryMode()) {
+    memoryStore.starterCatalog = sanitized;
+    return sanitized;
+  }
+  await PlatformSetting.findOneAndUpdate(
+    { key: 'default' },
+    { $set: { starterCatalog: sanitized } },
+    { new: true, upsert: true }
+  );
+  return sanitized;
+};
 
 // Utility: Normalize phone number for 1-click WhatsApp wa.me link
 const formatWhatsAppUrl = (phone) => {
@@ -113,30 +315,26 @@ const formatActivityTime = (date) => {
   return `${d.toLocaleDateString('en-PK', { month: 'short', day: 'numeric' })} · ${timeStr}`;
 };
 
-const getBusinessTypeMeta = (businessType = '') => {
-  const b = (businessType || '').toUpperCase();
-  switch (b) {
-    case 'SUPERMARKET':
-    case 'GENERAL_STORE':
-      return { label: 'SUPERMARKET', icon: '🛒', badgeBg: 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/20' };
-    case 'WHOLESALE':
-      return { label: 'WHOLESALE', icon: '📦', badgeBg: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20' };
-    case 'PERFUME':
-      return { label: 'PERFUME', icon: '🧪', badgeBg: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20' };
-    case 'FOOTWEAR':
-      return { label: 'FOOTWEAR', icon: '👞', badgeBg: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20' };
-    case 'GARMENTS':
-      return { label: 'GARMENTS', icon: '👗', badgeBg: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20' };
-    case 'PHARMACY':
-      return { label: 'PHARMACY', icon: '💊', badgeBg: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20' };
-    case 'RESTAURANT_CAFE':
-      return { label: 'RESTAURANT', icon: '🍽️', badgeBg: 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/20' };
-    case 'COSMETICS':
-      return { label: 'COSMETICS', icon: '💄', badgeBg: 'bg-pink-500/10 text-pink-700 dark:text-pink-300 border-pink-500/20' };
-    default:
-      return { label: 'RETAIL STORE', icon: '🏪', badgeBg: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20' };
+const getLiveSupermartPlanRates = () => {
+  try {
+    const { MODULE_PLANS } = require('../config/plans');
+    const list = Array.isArray(MODULE_PLANS?.GENERAL_STORE) ? MODULE_PLANS.GENERAL_STORE : [];
+    const std = list.find((p) => String(p.id || '').includes('pro') || String(p.id || '').includes('standard'));
+    const ent = list.find((p) => String(p.id || '').includes('enterprise') || String(p.id || '').includes('mega'));
+    return {
+      standard: Number(std?.monthlyPrice ?? std?.price ?? 3200) || 3200,
+      enterprise: Number(ent?.monthlyPrice ?? ent?.price ?? 5800) || 5800,
+    };
+  } catch {
+    return { standard: 3200, enterprise: 5800 };
   }
 };
+
+const getBusinessTypeMeta = () => ({
+  label: 'SUPERMART & CASH & CARRY',
+  icon: '🛒',
+  badgeBg: 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/20',
+});
 
 const getSuperAdminDateRange = (normalizedPeriod) => {
   const now = new Date();
@@ -331,69 +529,65 @@ const buildStructuredRecentActivities = ({ tenants = [], payments = [], auditLog
 };
 
 const buildSuperAdminTimelineChart = (normalizedPeriod, start, end, mrr, orders = [], payments = [], tenants = []) => {
-  const activeStores = tenants.filter((t) => t.status === 'active' && t.plan !== 'trial').length || 4;
+  const activeStores = tenants.filter((t) => t.status === 'active' && t.plan !== 'trial').length;
+  const totalGmv = orders.reduce((s, o) => s + Number(o.grandTotal || o.total || 0), 0);
+  const safeMrr = Math.max(0, Number(mrr || 0));
 
   if (normalizedPeriod === 'today' || normalizedPeriod === 'daily') {
     const slots = [
-      { hour: 9, label: '9 AM', factor: 0.12 },
-      { hour: 12, label: '12 PM', factor: 0.22 },
-      { hour: 15, label: '3 PM', factor: 0.26 },
-      { hour: 18, label: '6 PM', factor: 0.22 },
-      { hour: 21, label: '9 PM', factor: 0.14 },
-      { hour: 23, label: '11 PM', factor: 0.04 },
+      { label: '9 AM', factor: 0.12 },
+      { label: '12 PM', factor: 0.22 },
+      { label: '3 PM', factor: 0.26 },
+      { label: '6 PM', factor: 0.22 },
+      { label: '9 PM', factor: 0.14 },
+      { label: '11 PM', factor: 0.04 },
     ];
-    const todayBaseRev = Math.max(11000, Math.round(mrr / 30) + 5500);
-    const todayGmv = 62400;
+    const todayBaseRev = Math.round(safeMrr / 30);
 
     return slots.map((s) => ({
       timeLabel: s.label,
       label: s.label,
       mrr: Math.round(todayBaseRev * s.factor),
       revenue: Math.round(todayBaseRev * s.factor),
-      gmv: Math.round(todayGmv * s.factor),
+      gmv: Math.round(totalGmv * s.factor),
       stores: activeStores,
     }));
   } else if (normalizedPeriod === 'weekly' || normalizedPeriod === 'week' || normalizedPeriod === 'this_week') {
     const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const factors = [0.12, 0.14, 0.16, 0.15, 0.18, 0.15, 0.10];
-    const weekBaseRev = Math.max(28500, Math.round(mrr * 7 / 30) + 9000);
-    const weekGmv = 324500;
+    const weekBaseRev = Math.round((safeMrr * 7) / 30);
 
     return dayNames.map((d, i) => ({
       timeLabel: d,
       label: d,
       mrr: Math.round(weekBaseRev * factors[i]),
       revenue: Math.round(weekBaseRev * factors[i]),
-      gmv: Math.round(weekGmv * factors[i]),
+      gmv: Math.round(totalGmv * factors[i]),
       stores: activeStores,
     }));
   } else if (normalizedPeriod === 'yearly' || normalizedPeriod === 'year' || normalizedPeriod === 'this_year') {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const factors = [0.05, 0.06, 0.07, 0.08, 0.08, 0.09, 0.09, 0.10, 0.10, 0.12, 0.14, 0.02];
-    const arr = mrr * 12;
-    const yearGmv = 16800000;
+    const arr = safeMrr * 12;
 
     return months.map((m, i) => ({
       timeLabel: m,
       label: m,
       mrr: Math.round(arr * factors[i]),
       revenue: Math.round(arr * factors[i]),
-      gmv: Math.round(yearGmv * factors[i]),
-      stores: Math.max(1, Math.round(activeStores * (0.4 + i * 0.05))),
+      gmv: Math.round(totalGmv * factors[i]),
+      stores: activeStores,
     }));
   } else {
-    // monthly default
     const weeks = ['Week 1', 'Week 2', 'Week 3', 'Week 4'];
     const factors = [0.22, 0.25, 0.27, 0.26];
-    const monthBaseRev = mrr || 24000;
-    const monthGmv = 1420000;
 
     return weeks.map((w, i) => ({
       timeLabel: w,
       label: w,
-      mrr: Math.round(monthBaseRev * factors[i]),
-      revenue: Math.round(monthBaseRev * factors[i]),
-      gmv: Math.round(monthGmv * factors[i]),
+      mrr: Math.round(safeMrr * factors[i]),
+      revenue: Math.round(safeMrr * factors[i]),
+      gmv: Math.round(totalGmv * factors[i]),
       stores: activeStores,
     }));
   }
@@ -405,9 +599,17 @@ const buildSuperAdminTimelineChart = (normalizedPeriod, start, end, mrr, orders 
 const getGlobalMetrics = async (req, res, next) => {
   try {
     const now = new Date();
-    const { period = 'monthly', timeframe } = req.query || {};
+    const { period = 'monthly', timeframe, force } = req.query || {};
     const normalizedPeriod = (timeframe || period || 'monthly').toLowerCase();
     const { start, end, periodLabel, dateRangeFormatted } = getSuperAdminDateRange(normalizedPeriod);
+
+    const cacheStore = getSaCacheStore();
+    if (!isMemoryMode() && force !== '1' && force !== 'true') {
+      const cached = cacheStore.metrics.get(normalizedPeriod);
+      if (cached && Date.now() - cached.ts < SA_CACHE_TTL_MS) {
+        return res.status(200).json(cached.payload);
+      }
+    }
 
     if (isMemoryMode()) {
       const tenants = memoryStore.tenants || [];
@@ -417,25 +619,32 @@ const getGlobalMetrics = async (req, res, next) => {
 
       // Store Counts Breakdown: Mutually Exclusive (Paid + Trial + Expired === Total)
       const totalStores = tenants.length;
+      const inSevenDays = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
       let activePaidStores = 0;
       let trialStores = 0;
       let expiredStores = 0;
       let suspendedStores = 0;
+      let expiringSoonStores = 0;
       let mrr = 0;
       let basicSubscribers = 0;
       let standardSubscribers = 0;
       let premiumSubscribers = 0;
 
+      const liveRates = getLiveSupermartPlanRates();
       tenants.forEach((t) => {
+        const expDate = t.subscriptionExpiresAt ? new Date(t.subscriptionExpiresAt) : null;
         const isExp =
           t.status === 'expired' ||
           t.status === 'suspended' ||
-          (t.subscriptionExpiresAt && new Date(t.subscriptionExpiresAt) < now);
+          (expDate && expDate < now);
 
         if (isExp) {
           expiredStores++;
           if (t.status === 'suspended') suspendedStores++;
         } else {
+          if (expDate && expDate >= now && expDate <= inSevenDays) {
+            expiringSoonStores++;
+          }
           const planStr = String(t.plan || '').toLowerCase();
           const isTr =
             t.status === 'trial' ||
@@ -446,7 +655,6 @@ const getGlobalMetrics = async (req, res, next) => {
           if (isTr) {
             trialStores++;
           } else {
-            // Counted as Paid store
             activePaidStores++;
 
             if (
@@ -456,7 +664,7 @@ const getGlobalMetrics = async (req, res, next) => {
               planStr.includes('single')
             ) {
               basicSubscribers++;
-              mrr += 1800;
+              mrr += liveRates.standard;
             } else if (
               planStr === 'premium' ||
               planStr === 'yearly' ||
@@ -465,10 +673,10 @@ const getGlobalMetrics = async (req, res, next) => {
               planStr.includes('mega')
             ) {
               premiumSubscribers++;
-              mrr += 6200;
+              mrr += liveRates.enterprise;
             } else {
               standardSubscribers++;
-              mrr += 3500;
+              mrr += liveRates.standard;
             }
           }
         }
@@ -493,33 +701,24 @@ const getGlobalMetrics = async (req, res, next) => {
       const periodApprovedPayments = periodPayments.filter((p) => p.status === 'approved');
       const approvedRevenue = periodApprovedPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
 
-      // Dynamic Timeframe Metrics
+      // Dynamic Timeframe Metrics (derived cleanly from live MRR & approved receipts)
       let periodRevenue = 0;
-      let periodGrowth = '+12.4% vs last mo';
-      let periodGmv = periodOrders.reduce((sum, o) => sum + Number(o.grandTotal || o.total || 0), 0);
-      let periodBills = periodOrders.length;
+      let periodGrowth = `${activePaidStores} Paid · ${trialStores} Trials`;
+      const periodGmv = periodOrders.reduce((sum, o) => sum + Number(o.grandTotal || o.total || 0), 0);
+      const periodBills = periodOrders.length;
 
       if (normalizedPeriod === 'today' || normalizedPeriod === 'daily') {
-        periodRevenue = approvedRevenue > 0 ? approvedRevenue : Math.max(11000, Math.round(mrr / 30) + 5500);
-        periodGrowth = '+14.8% vs yesterday';
-        if (periodGmv === 0) periodGmv = 62400;
-        if (periodBills === 0) periodBills = 5;
+        periodRevenue = approvedRevenue > 0 ? approvedRevenue : Math.round(mrr / 30);
+        periodGrowth = `${activePaidStores} Paid Stores`;
       } else if (normalizedPeriod === 'weekly' || normalizedPeriod === 'week' || normalizedPeriod === 'this_week') {
-        periodRevenue = approvedRevenue > 0 ? approvedRevenue + Math.round(mrr * 7 / 30) : Math.max(28500, Math.round(mrr * 7 / 30) + 9000);
-        periodGrowth = '+12.4% vs last week';
-        if (periodGmv === 0) periodGmv = 324500;
-        if (periodBills === 0) periodBills = 42;
+        periodRevenue = Math.max(Math.round((mrr * 7) / 30), approvedRevenue);
+        periodGrowth = `${trialStores} 14-Day Trials`;
       } else if (normalizedPeriod === 'yearly' || normalizedPeriod === 'year' || normalizedPeriod === 'this_year') {
-        periodRevenue = (mrr * 12) + (approvedRevenue > 0 ? approvedRevenue : 35000);
-        periodGrowth = '+28.5% YoY';
-        if (periodGmv === 0) periodGmv = 16800000;
-        if (periodBills === 0) periodBills = 2150;
+        periodRevenue = Math.max(mrr * 12, approvedRevenue);
+        periodGrowth = `${totalStores} Total Marts`;
       } else {
-        // monthly
-        periodRevenue = mrr + approvedRevenue;
-        periodGrowth = '+16.2% vs last month';
-        if (periodGmv === 0) periodGmv = 1420000;
-        if (periodBills === 0) periodBills = 185;
+        periodRevenue = Math.max(mrr, approvedRevenue);
+        periodGrowth = `${activePaidStores} Active Paid`;
       }
 
       const timelineChart = buildSuperAdminTimelineChart(normalizedPeriod, start, end, mrr, orders, payments, tenants);
@@ -539,7 +738,9 @@ const getGlobalMetrics = async (req, res, next) => {
             trial: trialStores,
             expired: expiredStores,
             suspended: suspendedStores,
+            expiringSoon: expiringSoonStores,
           },
+          expiringSoonCount: expiringSoonStores,
           gmv: Math.round(gmv * 100) / 100,
           gmvFormatted: `Rs. ${Math.round(gmv).toLocaleString('en-PK')}`,
           totalBillsIssued,
@@ -586,32 +787,43 @@ const getGlobalMetrics = async (req, res, next) => {
           },
         },
       ]),
-      SubscriptionPayment.countDocuments({ status: { $regex: /^pending$/i } }),
-      Tenant.find().select('name storeName businessType plan status subscriptionExpiresAt createdAt'),
-      AuditLog.find({ createdAt: { $gte: start, $lte: end } }).sort({ createdAt: -1 }).limit(100),
-      SubscriptionPayment.find({ createdAt: { $gte: start, $lte: end } }).sort({ createdAt: -1 }).limit(50),
+      SubscriptionPayment.countDocuments({ status: { $in: ['pending', 'PENDING', 'Pending'] } }),
+      Tenant.find().select('name storeName businessType plan status subscriptionExpiresAt createdAt').lean(),
+      AuditLog.find({ createdAt: { $gte: start, $lte: end } }).sort({ createdAt: -1 }).limit(50).lean(),
+      SubscriptionPayment.find({ createdAt: { $gte: start, $lte: end } })
+        .select('-receiptImageUrl -receiptUrl')
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean(),
     ]);
 
     const totalStores = tenantsList.length;
+    const inSevenDays = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     let activePaidStores = 0;
     let trialStores = 0;
     let expiredStores = 0;
     let suspendedStores = 0;
+    let expiringSoonStores = 0;
     let mrr = 0;
     let basicSubscribers = 0;
     let standardSubscribers = 0;
     let premiumSubscribers = 0;
 
+    const liveRates = getLiveSupermartPlanRates();
     tenantsList.forEach((t) => {
+      const expDate = t.subscriptionExpiresAt ? new Date(t.subscriptionExpiresAt) : null;
       const isExp =
         t.status === 'expired' ||
         t.status === 'suspended' ||
-        (t.subscriptionExpiresAt && new Date(t.subscriptionExpiresAt) < now);
+        (expDate && expDate < now);
 
       if (isExp) {
         expiredStores++;
         if (t.status === 'suspended') suspendedStores++;
       } else {
+        if (expDate && expDate >= now && expDate <= inSevenDays) {
+          expiringSoonStores++;
+        }
         const planStr = String(t.plan || '').toLowerCase();
         const isTr =
           t.status === 'trial' ||
@@ -632,7 +844,7 @@ const getGlobalMetrics = async (req, res, next) => {
             planStr.includes('single')
           ) {
             basicSubscribers++;
-            mrr += 1800;
+            mrr += liveRates.standard;
           } else if (
             planStr === 'premium' ||
             planStr === 'yearly' ||
@@ -641,14 +853,18 @@ const getGlobalMetrics = async (req, res, next) => {
             planStr.includes('mega')
           ) {
             premiumSubscribers++;
-            mrr += 6200;
+            mrr += liveRates.enterprise;
           } else {
             standardSubscribers++;
-            mrr += 3500;
+            mrr += liveRates.standard;
           }
         }
       }
     });
+
+    const approvedMongoRev = (paymentsList || [])
+      .filter((p) => String(p.status || '').toLowerCase() === 'approved')
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
     const recentActivities = buildStructuredRecentActivities({
       tenants: tenantsList,
@@ -659,23 +875,23 @@ const getGlobalMetrics = async (req, res, next) => {
     });
     const timelineChart = buildSuperAdminTimelineChart(normalizedPeriod, start, end, mrr, [], paymentsList, tenantsList);
 
-    let periodRevenue = mrr;
-    let periodGrowth = '+16.2% vs last month';
+    let periodRevenue = Math.max(mrr, approvedMongoRev);
+    let periodGrowth = `${activePaidStores} Active Paid`;
     if (normalizedPeriod === 'today' || normalizedPeriod === 'daily') {
-      periodRevenue = Math.max(11000, Math.round(mrr / 30) + 5500);
-      periodGrowth = '+14.8% vs yesterday';
+      periodRevenue = approvedMongoRev > 0 ? approvedMongoRev : Math.round(mrr / 30);
+      periodGrowth = `${activePaidStores} Paid Stores`;
     } else if (normalizedPeriod === 'weekly' || normalizedPeriod === 'week' || normalizedPeriod === 'this_week') {
-      periodRevenue = Math.max(28500, Math.round(mrr * 7 / 30) + 9000);
-      periodGrowth = '+12.4% vs last week';
+      periodRevenue = Math.max(Math.round((mrr * 7) / 30), approvedMongoRev);
+      periodGrowth = `${trialStores} 14-Day Trials`;
     } else if (normalizedPeriod === 'yearly' || normalizedPeriod === 'year' || normalizedPeriod === 'this_year') {
-      periodRevenue = mrr * 12 + 35000;
-      periodGrowth = '+28.5% YoY';
+      periodRevenue = Math.max(mrr * 12, approvedMongoRev);
+      periodGrowth = `${totalStores} Total Marts`;
     }
 
     const gmv = ordersAgg && ordersAgg[0] && ordersAgg[0].totalGMV ? Number(ordersAgg[0].totalGMV) : 0;
     const totalBillsIssued = ordersAgg && ordersAgg[0] && ordersAgg[0].totalOrders ? Number(ordersAgg[0].totalOrders) : 0;
 
-    res.status(200).json({
+    const metricsPayload = {
       success: true,
       metrics: {
         mrr,
@@ -689,7 +905,9 @@ const getGlobalMetrics = async (req, res, next) => {
           trial: trialStores,
           expired: expiredStores,
           suspended: suspendedStores,
+          expiringSoon: expiringSoonStores,
         },
+        expiringSoonCount: expiringSoonStores,
         gmv: Math.round(gmv * 100) / 100,
         gmvFormatted: `Rs. ${Math.round(gmv).toLocaleString('en-PK')}`,
         totalBillsIssued,
@@ -714,7 +932,9 @@ const getGlobalMetrics = async (req, res, next) => {
         },
         recentActivities,
       },
-    });
+    };
+    cacheStore.metrics.set(normalizedPeriod, { ts: Date.now(), payload: metricsPayload });
+    res.status(200).json(metricsPayload);
   } catch (error) {
     next(error);
   }
@@ -773,8 +993,16 @@ const getRecentActivities = async (req, res, next) => {
 // =========================================================================
 const getTenantsDirectory = async (req, res, next) => {
   try {
-    const { search = '', status = 'all', plan = 'all' } = req.query;
+    const { search = '', status = 'all', plan = 'all', force } = req.query;
     const now = new Date();
+    const tenantsCacheKey = `${search}|${status}|${plan}`;
+    const cacheStore = getSaCacheStore();
+    if (!isMemoryMode() && force !== '1' && force !== 'true') {
+      const cached = cacheStore.tenants.get(tenantsCacheKey);
+      if (cached && Date.now() - cached.ts < SA_CACHE_TTL_MS) {
+        return res.status(200).json(cached.payload);
+      }
+    }
 
     if (isMemoryMode()) {
       let list = [...(memoryStore.tenants || [])];
@@ -849,7 +1077,7 @@ const getTenantsDirectory = async (req, res, next) => {
           expiryStatus = 'Expired';
         }
 
-        const limits = t.planLimits || getPlanLimits(t.plan);
+        const limits = resolveEffectivePlanLimits(t.plan, t.planLimits, 'GENERAL_STORE');
         const maxProd = limits.maxProducts >= 99999 ? 'Unlimited' : limits.maxProducts;
         const maxKhata = limits.maxKhataCustomers >= 99999 ? 'Unlimited' : limits.maxKhataCustomers;
 
@@ -874,6 +1102,9 @@ const getTenantsDirectory = async (req, res, next) => {
           isApproved: t.isApproved !== false,
           accessAllowed: t.accessAllowed !== false,
           plan: t.plan || 'trial',
+          tierId: t.tierId || t.plan || 'trial',
+          counters: Number(t.counters || t.maxCounters || t.maxUsers || 2),
+          enabledFeatures: normalizeSupermartFeatures(t.enabledFeatures, limits),
           planLimits: limits,
           subscriptionExpiresAt: t.subscriptionExpiresAt,
           trialEndsAt: t.subscriptionExpiresAt,
@@ -951,111 +1182,143 @@ const getTenantsDirectory = async (req, res, next) => {
     }
     const query = andConditions.length > 0 ? { $and: andConditions } : {};
 
-    const tenants = await Tenant.find(query).sort({ createdAt: -1 });
+    const tenants = await Tenant.find(query).sort({ createdAt: -1 }).lean();
+    if (tenants.some((t) => t.businessType && !['GENERAL_STORE', 'SUPERMARKET'].includes(String(t.businessType).toUpperCase()))) {
+      Tenant.updateMany(
+        { businessType: { $nin: ['GENERAL_STORE', 'SUPERMARKET'] } },
+        { $set: { businessType: 'GENERAL_STORE' } }
+      ).catch(() => {});
+      User.updateMany(
+        { businessType: { $exists: true, $nin: ['GENERAL_STORE', 'SUPERMARKET', null, ''] } },
+        { $set: { businessType: 'GENERAL_STORE' } }
+      ).catch(() => {});
+    }
+    const tenantIds = tenants.map((t) => t._id);
 
-    const tenantsWithUsage = await Promise.all(
-      tenants.map(async (t) => {
-        const [productsCount, khatasCount, ordersAgg] = await Promise.all([
-          Product.countDocuments({ tenantId: t._id, status: 'active' }),
-          CustomerKhata.countDocuments({ tenantId: t._id }),
-          Order.aggregate([
-            { $match: { tenantId: t._id, status: 'completed' } },
-            {
-              $group: {
-                _id: null,
-                totalOrders: { $sum: 1 },
-                totalSales: { $sum: '$grandTotal' },
+    // Single-pass bulk aggregations instead of N+1 queries per store
+    const [productsAgg, khatasAgg, ordersAgg, ownersList] =
+      tenantIds.length > 0
+        ? await Promise.all([
+            Product.aggregate([
+              { $match: { tenantId: { $in: tenantIds }, status: 'active' } },
+              { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+            ]),
+            CustomerKhata.aggregate([
+              { $match: { tenantId: { $in: tenantIds } } },
+              { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+            ]),
+            Order.aggregate([
+              { $match: { tenantId: { $in: tenantIds }, status: 'completed' } },
+              {
+                $group: {
+                  _id: '$tenantId',
+                  totalOrders: { $sum: 1 },
+                  totalSales: { $sum: '$grandTotal' },
+                },
               },
-            },
-          ]),
-        ]);
+            ]),
+            User.find({
+              tenantId: { $in: tenantIds },
+              role: { $in: ['STORE_OWNER', 'STORE_ADMIN'] },
+            })
+              .select('tenantId name businessType')
+              .lean(),
+          ])
+        : [[], [], [], []];
 
-        const ordersCount = ordersAgg[0]?.totalOrders || 0;
-        const totalSales = ordersAgg[0]?.totalSales || 0;
+    const productsByTenant = new Map(productsAgg.map((r) => [String(r._id), r.count]));
+    const khatasByTenant = new Map(khatasAgg.map((r) => [String(r._id), r.count]));
+    const ordersByTenant = new Map(ordersAgg.map((r) => [String(r._id), r]));
+    const ownerByTenant = new Map(ownersList.map((u) => [String(u.tenantId), u]));
 
-        const expiry = t.subscriptionExpiresAt ? new Date(t.subscriptionExpiresAt) : null;
-        const msRemaining = expiry ? expiry.getTime() - now.getTime() : 0;
-        const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
+    const tenantsWithUsage = tenants.map((t) => {
+      const tid = String(t._id);
+      const productsCount = productsByTenant.get(tid) || 0;
+      const khatasCount = khatasByTenant.get(tid) || 0;
+      const ordStats = ordersByTenant.get(tid);
+      const ordersCount = ordStats?.totalOrders || 0;
+      const totalSales = ordStats?.totalSales || 0;
 
-        let expiryCountdownText = '';
-        let expiryStatus = 'Active';
-        if (!expiry) {
-          expiryCountdownText = 'No Expiry';
-        } else if (daysRemaining > 0) {
-          expiryCountdownText = `${daysRemaining} days left`;
-        } else if (daysRemaining === 0) {
-          expiryCountdownText = 'Expires Today';
-          expiryStatus = 'Expired';
-        } else {
-          expiryCountdownText = `Expired ${Math.abs(daysRemaining)} days ago`;
-          expiryStatus = 'Expired';
-        }
+      const expiry = t.subscriptionExpiresAt ? new Date(t.subscriptionExpiresAt) : null;
+      const msRemaining = expiry ? expiry.getTime() - now.getTime() : 0;
+      const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
 
-        const limits = t.planLimits || getPlanLimits(t.plan);
-        const maxProd = limits.maxProducts >= 99999 ? 'Unlimited' : limits.maxProducts;
-        const maxKhata = limits.maxKhataCustomers >= 99999 ? 'Unlimited' : limits.maxKhataCustomers;
+      let expiryCountdownText = '';
+      let expiryStatus = 'Active';
+      if (!expiry) {
+        expiryCountdownText = 'No Expiry';
+      } else if (daysRemaining > 0) {
+        expiryCountdownText = `${daysRemaining} days left`;
+      } else if (daysRemaining === 0) {
+        expiryCountdownText = 'Expires Today';
+        expiryStatus = 'Expired';
+      } else {
+        expiryCountdownText = `Expired ${Math.abs(daysRemaining)} days ago`;
+        expiryStatus = 'Expired';
+      }
 
-        let ownerName = t.ownerName;
-        let bType = t.businessType;
-        if (!ownerName || !bType) {
-          const u = await User.findOne({ tenantId: t._id, role: { $in: ['STORE_OWNER', 'STORE_ADMIN'] } });
-          if (u) {
-            if (!ownerName) ownerName = u.name;
-            if (!bType) bType = u.businessType;
-          }
-        }
+      const limits = resolveEffectivePlanLimits(t.plan, t.planLimits, 'GENERAL_STORE');
+      const maxProd = limits.maxProducts >= 99999 ? 'Unlimited' : limits.maxProducts;
+      const maxKhata = limits.maxKhataCustomers >= 99999 ? 'Unlimited' : limits.maxKhataCustomers;
 
-        return {
-          _id: t._id,
-          name: t.name,
-          storeName: t.name,
-          slug: t.slug,
-          ownerName: ownerName || 'Store Admin',
-          ownerEmail: t.ownerEmail,
-          email: t.ownerEmail,
-          phone: t.phone || '',
-          businessType: bType || 'GENERAL_STORE',
-          whatsappUrl: formatWhatsAppUrl(t.phone),
-          city: t.city || 'Islamabad',
-          status: t.status,
-          isApproved: t.isApproved !== false,
-          accessAllowed: t.accessAllowed !== false,
-          plan: t.plan || 'trial',
-          planLimits: limits,
-          subscriptionExpiresAt: t.subscriptionExpiresAt,
-          trialEndsAt: t.subscriptionExpiresAt,
-          daysRemaining,
-          expiryCountdownText,
-          expiryStatus,
-          isExpired: daysRemaining < 0,
-          usage: {
-            products: productsCount,
-            maxProducts: maxProd,
-            productsUsageText: `${productsCount} / ${maxProd} products`,
-            productsPercentage:
-              typeof maxProd === 'number'
-                ? Math.min(100, Math.round((productsCount / maxProd) * 100))
-                : 0,
-            khatas: khatasCount,
-            maxKhatas: maxKhata,
-            khatasUsageText: `${khatasCount} / ${maxKhata} khata accounts`,
-            khatasPercentage:
-              typeof maxKhata === 'number'
-                ? Math.min(100, Math.round((khatasCount / maxKhata) * 100))
-                : 0,
-            ordersCount,
-            totalSales: Math.round(totalSales * 100) / 100,
-          },
-          createdAt: t.createdAt,
-        };
-      })
-    );
+      const ownerDoc = ownerByTenant.get(tid);
+      const ownerName = t.ownerName || ownerDoc?.name || 'Store Admin';
 
-    res.status(200).json({
+      return {
+        _id: t._id,
+        name: t.name,
+        storeName: t.name,
+        slug: t.slug,
+        ownerName,
+        ownerEmail: t.ownerEmail,
+        email: t.ownerEmail,
+        phone: t.phone || '',
+        businessType: 'GENERAL_STORE',
+        whatsappUrl: formatWhatsAppUrl(t.phone),
+        city: t.city || 'Islamabad',
+        status: t.status,
+        isApproved: t.isApproved !== false,
+        accessAllowed: t.accessAllowed !== false,
+        plan: t.plan || 'trial',
+        tierId: t.tierId || t.plan || 'trial',
+        counters: Number(t.counters || t.maxCounters || t.maxUsers || 2),
+        enabledFeatures: normalizeSupermartFeatures(t.enabledFeatures, limits),
+        planLimits: limits,
+        subscriptionExpiresAt: t.subscriptionExpiresAt,
+        trialEndsAt: t.subscriptionExpiresAt,
+        daysRemaining,
+        expiryCountdownText,
+        expiryStatus,
+        isExpired: daysRemaining < 0,
+        usage: {
+          products: productsCount,
+          maxProducts: maxProd,
+          productsUsageText: `${productsCount} / ${maxProd} products`,
+          productsPercentage:
+            typeof maxProd === 'number'
+              ? Math.min(100, Math.round((productsCount / maxProd) * 100))
+              : 0,
+          khatas: khatasCount,
+          maxKhatas: maxKhata,
+          khatasUsageText: `${khatasCount} / ${maxKhata} khata accounts`,
+          khatasPercentage:
+            typeof maxKhata === 'number'
+              ? Math.min(100, Math.round((khatasCount / maxKhata) * 100))
+              : 0,
+          ordersCount,
+          totalSales: Math.round(totalSales * 100) / 100,
+        },
+        createdAt: t.createdAt,
+      };
+    });
+
+    const tenantsPayload = {
       success: true,
       count: tenantsWithUsage.length,
       tenants: tenantsWithUsage,
-    });
+    };
+    cacheStore.tenants.set(tenantsCacheKey, { ts: Date.now(), payload: tenantsPayload });
+    res.status(200).json(tenantsPayload);
   } catch (error) {
     next(error);
   }
@@ -1949,11 +2212,32 @@ const impersonateStore = async (req, res, next) => {
       if (!storeAdminUser) {
         storeAdminUser = await User.findOne({ tenantId: id });
       }
+      if (!storeAdminUser && tenant.ownerEmail) {
+        storeAdminUser = await User.findOne({ email: String(tenant.ownerEmail).toLowerCase().trim() });
+      }
       if (!storeAdminUser) {
-        return res.status(404).json({
-          success: false,
-          message: 'No administrative user account found for this store to impersonate.',
+        const fallbackEmail = (
+          tenant.ownerEmail || `${tenant.slug || tenant._id}@store.naveedpos.com`
+        ).toLowerCase().trim();
+        storeAdminUser = await User.create({
+          name: tenant.ownerName || `${tenant.name} Owner`,
+          email: fallbackEmail,
+          password: `${Math.random().toString(36).slice(-10)}Aa1!`,
+          role: 'STORE_OWNER',
+          tenantId: tenant._id,
+          businessType: 'GENERAL_STORE',
+          status: 'active',
+          isActive: true,
+          isApproved: true,
+          accessAllowed: true,
         });
+      }
+
+      // Normalize any legacy multi-vertical businessType on MongoDB tenant/user to Supermart
+      if (tenant.businessType && !['GENERAL_STORE', 'SUPERMARKET'].includes(String(tenant.businessType).toUpperCase())) {
+        tenant.businessType = 'GENERAL_STORE';
+        await Tenant.updateOne({ _id: tenant._id }, { $set: { businessType: 'GENERAL_STORE' } }).catch(() => {});
+        await User.updateMany({ tenantId: tenant._id }, { $set: { businessType: 'GENERAL_STORE' } }).catch(() => {});
       }
     }
 
@@ -1982,6 +2266,12 @@ const impersonateStore = async (req, res, next) => {
       userAgent: req.headers?.['user-agent'] || '',
     });
 
+    const resolvedLimits = resolveEffectivePlanLimits(
+      tenant.plan,
+      tenant.planLimits,
+      tenant.businessType || 'GENERAL_STORE'
+    );
+
     res.status(200).json({
       success: true,
       message: `Impersonation session established for "${tenant.name}".`,
@@ -1993,6 +2283,12 @@ const impersonateStore = async (req, res, next) => {
         role: storeAdminUser.role,
         tenantId: tenant._id,
         storeName: tenant.name,
+        businessType: 'GENERAL_STORE',
+        tenantPlan: tenant.plan,
+        tenantStatus: tenant.status,
+        subscriptionExpiresAt: tenant.subscriptionExpiresAt,
+        planLimits: resolvedLimits,
+        enabledFeatures: tenant.enabledFeatures || undefined,
         isImpersonated: true,
       },
       tenant: {
@@ -2000,6 +2296,11 @@ const impersonateStore = async (req, res, next) => {
         name: tenant.name,
         slug: tenant.slug,
         plan: tenant.plan,
+        status: tenant.status,
+        businessType: 'GENERAL_STORE',
+        subscriptionExpiresAt: tenant.subscriptionExpiresAt,
+        planLimits: resolvedLimits,
+        enabledFeatures: tenant.enabledFeatures || undefined,
       },
     });
   } catch (error) {
@@ -2241,7 +2542,8 @@ const deleteTenant = async (req, res, next) => {
 // =========================================================================
 const getPaymentQueue = async (req, res, next) => {
   try {
-    const { status = 'all', period = 'all', timeframe } = req.query || {};
+    const { status = 'all', period = 'all', timeframe, lite } = req.query || {};
+    const isLite = lite === '1' || lite === 'true';
     const normalizedPeriod = String(timeframe || period || 'all').toLowerCase();
     const useDateFilter =
       normalizedPeriod !== 'all' &&
@@ -2292,21 +2594,26 @@ const getPaymentQueue = async (req, res, next) => {
       query.createdAt = { $gte: start, $lte: end };
     }
 
-    const payments = await SubscriptionPayment.find(query)
+    const paymentsQuery = SubscriptionPayment.find(query)
       .populate('tenantId', 'name slug phone ownerEmail plan subscriptionExpiresAt')
       .populate('submittedBy', 'name email')
       .populate('reviewedBy', 'name email')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .limit(100);
 
-    const enriched = payments.map((p) => {
-      const pObj = p.toObject ? p.toObject() : p;
+    const payments = await paymentsQuery.lean();
+
+    const enriched = payments.map((pObj) => {
+      const receiptImg = pObj.receiptImageUrl || pObj.receiptUrl || pObj.receiptImage || pObj.proofUrl || '';
+      const receiptLink = pObj.receiptUrl || pObj.receiptImageUrl || pObj.receiptImage || pObj.proofUrl || '';
       return {
         ...pObj,
         tenantName: pObj.storeName || pObj.tenantId?.name || pObj.tenantId?.storeName || 'Retail Store',
         tenantPhone: pObj.tenantId?.phone || '',
         whatsappUrl: formatWhatsAppUrl(pObj.tenantId?.phone),
-        receiptImageUrl: pObj.receiptImageUrl || pObj.receiptUrl || '',
-        receiptUrl: pObj.receiptUrl || pObj.receiptImageUrl || '',
+        receiptImageUrl: receiptImg,
+        receiptUrl: receiptLink,
+        hasReceipt: isLite ? true : Boolean(receiptImg || receiptLink),
         transactionReference: pObj.transactionId || pObj.transactionReference || pObj.tid || '',
       };
     });
@@ -2586,7 +2893,7 @@ const getBroadcasts = async (req, res, next) => {
       return res.status(200).json({ success: true, count: list.length, broadcasts: list });
     }
 
-    const broadcasts = await Broadcast.find().sort({ createdAt: -1 });
+    const broadcasts = await Broadcast.find().sort({ createdAt: -1 }).limit(50).lean();
     res.status(200).json({ success: true, count: broadcasts.length, broadcasts });
   } catch (error) {
     next(error);
@@ -2839,11 +3146,14 @@ const getAuditLogs = async (req, res, next) => {
       ];
     }
 
-    const total = await AuditLog.countDocuments(query);
-    const auditLogs = await AuditLog.find(query)
-      .sort({ createdAt: -1 })
-      .skip((numPage - 1) * numLimit)
-      .limit(numLimit);
+    const [total, auditLogs] = await Promise.all([
+      AuditLog.countDocuments(query),
+      AuditLog.find(query)
+        .sort({ createdAt: -1 })
+        .skip((numPage - 1) * numLimit)
+        .limit(numLimit)
+        .lean(),
+    ]);
 
     res.status(200).json({
       success: true,
@@ -2982,6 +3292,290 @@ const updatePlatformSettings = async (req, res, next) => {
   }
 };
 
+// =========================================================================
+// MODULE H: SUPERMART FEATURE FLAGS & STARTER PRODUCT CATALOG
+// =========================================================================
+const updateTenantFeatures = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const incoming = req.body?.enabledFeatures || req.body || {};
+
+    if (isMemoryMode()) {
+      const tenant = (memoryStore.tenants || []).find((t) => t._id === id);
+      if (!tenant) {
+        return res.status(404).json({ success: false, message: 'Supermart store not found' });
+      }
+      const nextFeatures = normalizeSupermartFeatures(
+        { ...(tenant.enabledFeatures || {}), ...incoming },
+        tenant.planLimits || {}
+      );
+      tenant.enabledFeatures = nextFeatures;
+      tenant.planLimits = {
+        ...(tenant.planLimits || getPlanLimits(tenant.plan)),
+        allowFractionalUnits: nextFeatures.looseKgBilling,
+        allowBarcodeGen: nextFeatures.barcodeStickerPrinting,
+        allowWhatsApp: nextFeatures.smartKhata,
+      };
+      await recordAuditLog({
+        actorId: req.user?._id || req.user?.id || 'usr_super_1',
+        actorName: req.user?.name || 'Naveed (Super Admin)',
+        actorEmail: req.user?.email || 'web.naveedkhan@gmail.com',
+        action: 'SUPERMART_FEATURES_UPDATED',
+        targetTenantId: tenant._id,
+        targetTenantName: tenant.name,
+        details: nextFeatures,
+        ipAddress: req.ip,
+        userAgent: req.headers?.['user-agent'] || '',
+      });
+      return res.status(200).json({
+        success: true,
+        message: 'Supermart feature flags updated successfully.',
+        enabledFeatures: nextFeatures,
+        tenant,
+      });
+    }
+
+    const tenant = await Tenant.findById(id);
+    if (!tenant) {
+      return res.status(404).json({ success: false, message: 'Supermart store not found' });
+    }
+    const nextFeatures = normalizeSupermartFeatures(
+      { ...(tenant.enabledFeatures || {}), ...incoming },
+      tenant.planLimits || {}
+    );
+    tenant.enabledFeatures = nextFeatures;
+    tenant.planLimits = {
+      ...(tenant.planLimits ? tenant.planLimits.toObject?.() || tenant.planLimits : getPlanLimits(tenant.plan)),
+      allowFractionalUnits: nextFeatures.looseKgBilling,
+      allowBarcodeGen: nextFeatures.barcodeStickerPrinting,
+      allowWhatsApp: nextFeatures.smartKhata,
+    };
+    tenant.markModified('enabledFeatures');
+    await tenant.save();
+
+    await recordAuditLog({
+      actorId: req.user?._id || req.user?.id || 'usr_super_1',
+      actorName: req.user?.name || 'Naveed (Super Admin)',
+      actorEmail: req.user?.email || 'web.naveedkhan@gmail.com',
+      action: 'SUPERMART_FEATURES_UPDATED',
+      targetTenantId: tenant._id,
+      targetTenantName: tenant.name,
+      details: nextFeatures,
+      ipAddress: req.ip,
+      userAgent: req.headers?.['user-agent'] || '',
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Supermart feature flags updated successfully.',
+      enabledFeatures: nextFeatures,
+      tenant,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getStarterCatalog = async (req, res, next) => {
+  try {
+    const items = await getStarterCatalogList();
+    res.status(200).json({
+      success: true,
+      count: items.length,
+      items,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const addStarterCatalogItem = async (req, res, next) => {
+  try {
+    const existing = await getStarterCatalogList();
+    const newItem = sanitizeStarterItem(req.body || {}, existing.length);
+    if (!newItem.title) {
+      return res.status(400).json({ success: false, message: 'Product title is required.' });
+    }
+    const updated = await saveStarterCatalogList([newItem, ...existing]);
+    await recordAuditLog({
+      actorId: req.user?._id || req.user?.id || 'usr_super_1',
+      actorName: req.user?.name || 'Naveed (Super Admin)',
+      actorEmail: req.user?.email || 'web.naveedkhan@gmail.com',
+      action: 'STARTER_CATALOG_ADDED',
+      targetTenantName: 'Supermart Starter Catalog',
+      details: { title: newItem.title, barcode: newItem.barcode },
+      ipAddress: req.ip,
+      userAgent: req.headers?.['user-agent'] || '',
+    });
+    res.status(201).json({
+      success: true,
+      message: 'Starter Supermart catalog item added.',
+      item: newItem,
+      items: updated,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const updateStarterCatalogItem = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const existing = await getStarterCatalogList();
+    const idx = existing.findIndex((i) => i.id === id);
+    if (idx === -1) {
+      return res.status(404).json({ success: false, message: 'Starter catalog item not found.' });
+    }
+    const updatedItem = sanitizeStarterItem({ ...existing[idx], ...(req.body || {}), id }, idx);
+    existing[idx] = updatedItem;
+    const updated = await saveStarterCatalogList(existing);
+    res.status(200).json({
+      success: true,
+      message: 'Starter Supermart catalog item updated.',
+      item: updatedItem,
+      items: updated,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const deleteStarterCatalogItem = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const existing = await getStarterCatalogList();
+    const filtered = existing.filter((i) => i.id !== id);
+    const updated = await saveStarterCatalogList(filtered);
+    await recordAuditLog({
+      actorId: req.user?._id || req.user?.id || 'usr_super_1',
+      actorName: req.user?.name || 'Naveed (Super Admin)',
+      actorEmail: req.user?.email || 'web.naveedkhan@gmail.com',
+      action: 'STARTER_CATALOG_REMOVED',
+      targetTenantName: 'Supermart Starter Catalog',
+      details: { removedId: id },
+      ipAddress: req.ip,
+      userAgent: req.headers?.['user-agent'] || '',
+    });
+    res.status(200).json({
+      success: true,
+      message: 'Starter catalog item deleted.',
+      items: updated,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const applyStarterCatalogToTenant = async (req, res, next) => {
+  try {
+    const { tenantId } = req.params;
+    const items = await getStarterCatalogList();
+    let inserted = 0;
+
+    if (isMemoryMode()) {
+      const tenant = (memoryStore.tenants || []).find((t) => t._id === tenantId);
+      if (!tenant) {
+        return res.status(404).json({ success: false, message: 'Store not found.' });
+      }
+      const existingBarcodes = new Set(
+        (memoryStore.products || [])
+          .filter((p) => p.tenantId === tenantId)
+          .map((p) => String(p.sku || p.barcode || '').toLowerCase())
+      );
+      items.forEach((item, i) => {
+        if (!existingBarcodes.has(item.barcode.toLowerCase())) {
+          const expDate = new Date();
+          expDate.setDate(expDate.getDate() + (item.expiryDays || 180));
+          memoryStore.products.push({
+            _id: `prod_tpl_${tenantId}_${Date.now()}_${i}`,
+            tenantId,
+            title: item.title,
+            sku: item.barcode,
+            barcode: item.barcode,
+            category: item.category,
+            unit: item.unit,
+            costPrice: item.costPrice,
+            sellingPrice: item.sellingPrice,
+            stockQuantity: item.stockQuantity,
+            expiryDate: expDate.toISOString(),
+            status: 'active',
+            createdAt: new Date(),
+          });
+          inserted++;
+        }
+      });
+      await recordAuditLog({
+        actorId: req.user?._id || req.user?.id || 'usr_super_1',
+        actorName: req.user?.name || 'Naveed (Super Admin)',
+        actorEmail: req.user?.email || 'web.naveedkhan@gmail.com',
+        action: 'STARTER_CATALOG_DEPLOYED',
+        targetTenantId: tenant._id,
+        targetTenantName: tenant.name,
+        details: { inserted },
+        ipAddress: req.ip,
+        userAgent: req.headers?.['user-agent'] || '',
+      });
+      return res.status(200).json({
+        success: true,
+        message: `Loaded ${inserted} starter Supermart items into ${tenant.name}.`,
+        inserted,
+      });
+    }
+
+    const tenant = await Tenant.findById(tenantId);
+    if (!tenant) {
+      return res.status(404).json({ success: false, message: 'Store not found.' });
+    }
+    const existingProds = await Product.find({ tenantId }).select('sku barcode').lean();
+    const existingSet = new Set(
+      existingProds.map((p) => String(p.sku || p.barcode || '').toLowerCase())
+    );
+    const toCreate = [];
+    items.forEach((item) => {
+      if (!existingSet.has(item.barcode.toLowerCase())) {
+        const expDate = new Date();
+        expDate.setDate(expDate.getDate() + (item.expiryDays || 180));
+        toCreate.push({
+          tenantId,
+          title: item.title,
+          sku: item.barcode,
+          barcode: item.barcode,
+          category: item.category,
+          unit: item.unit,
+          costPrice: item.costPrice,
+          sellingPrice: item.sellingPrice,
+          stockQuantity: item.stockQuantity,
+          expiryDate: expDate,
+          status: 'active',
+        });
+      }
+    });
+    if (toCreate.length > 0) {
+      await Product.insertMany(toCreate);
+      inserted = toCreate.length;
+    }
+    await recordAuditLog({
+      actorId: req.user?._id || req.user?.id || 'usr_super_1',
+      actorName: req.user?.name || 'Naveed (Super Admin)',
+      actorEmail: req.user?.email || 'web.naveedkhan@gmail.com',
+      action: 'STARTER_CATALOG_DEPLOYED',
+      targetTenantId: tenant._id,
+      targetTenantName: tenant.name,
+      details: { inserted },
+      ipAddress: req.ip,
+      userAgent: req.headers?.['user-agent'] || '',
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Loaded ${inserted} starter Supermart items into ${tenant.name}.`,
+      inserted,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   recordAuditLog,
   getGlobalMetrics,
@@ -3009,4 +3603,10 @@ module.exports = {
   updatePlansConfiguration,
   getPlatformSettings,
   updatePlatformSettings,
+  updateTenantFeatures,
+  getStarterCatalog,
+  addStarterCatalogItem,
+  updateStarterCatalogItem,
+  deleteStarterCatalogItem,
+  applyStarterCatalogToTenant,
 };

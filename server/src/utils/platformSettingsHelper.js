@@ -75,7 +75,14 @@ const normalizePlatformSettings = (raw = {}) => {
 
 const getMasterSuperAdminEmails = () => {
   const envEmail = (process.env.ADMIN_EMAIL || 'web.naveedkhan@gmail.com').toLowerCase().trim();
-  return new Set(['web.naveedkhan@gmail.com', envEmail, 'naveed@naveedpos.com'].filter(Boolean));
+  return new Set(
+    [
+      'web.naveedkhan@gmail.com',
+      'web.naveedkha@gmail.com',
+      envEmail,
+      'naveed@naveedpos.com',
+    ].filter(Boolean)
+  );
 };
 
 const isMasterSuperAdminEmail = (email) => {

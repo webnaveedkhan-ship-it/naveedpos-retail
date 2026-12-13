@@ -73,8 +73,18 @@ const PosPage = () => {
   const tenantId = user?.tenantId || user?._id || localStorage.getItem('naveedpos_tenant_id') || 'default_store';
 
   const fetchCatalog = useCallback(async () => {
+    let hadCached = false;
     try {
-      setLoading(true);
+      // Cache-first immediate hydration so POS counter renders instantaneously
+      const cached = await getCachedProducts(tenantId, activeBusinessType);
+      if (cached && cached.length > 0) {
+        hadCached = true;
+        setProducts(cached);
+        const cachedCats = cached.map((p) => p.category).filter(Boolean);
+        setCategories(['All', ...Array.from(new Set(cachedCats))]);
+        setLoading(false);
+      }
+
       const [prodRes, catRes] = await Promise.all([
         productService.getProducts({ all: 'true', businessType: activeBusinessType }),
         productService.getCategories({ businessType: activeBusinessType }),
@@ -82,30 +92,17 @@ const PosPage = () => {
       const productList = Array.isArray(prodRes?.data?.products) ? prodRes.data.products : [];
       setProducts(productList);
 
-      // Cache fresh catalog into IndexedDB for offline resilience
       if (productList.length > 0) {
-        await cacheProducts(tenantId, productList);
+        cacheProducts(tenantId, productList).catch(() => {});
       }
 
-      // Extract distinct categories merging catalog with standard store categories
       const distinctProdCats = productList.map((p) => p.category).filter(Boolean);
       const metaCats = Array.isArray(catRes?.data?.categories) ? catRes.data.categories.filter(Boolean) : [];
       const distinct = Array.from(new Set([...distinctProdCats, ...metaCats]));
       setCategories(['All', ...distinct]);
     } catch (err) {
-      console.warn('Network issue fetching POS catalog, loading from IndexedDB cache:', err);
-      try {
-        const cached = await getCachedProducts(tenantId, activeBusinessType);
-        if (cached && cached.length > 0) {
-          setProducts(cached);
-          const distinctProdCats = cached.map((p) => p.category).filter(Boolean);
-          setCategories(['All', ...Array.from(new Set(distinctProdCats))]);
-        } else {
-          setProducts([]);
-          setCategories(['All']);
-        }
-      } catch (cacheErr) {
-        console.error('Failed to load cached products:', cacheErr);
+      if (!hadCached) {
+        console.warn('Network issue fetching POS catalog:', err);
         setProducts([]);
         setCategories(['All']);
       }
@@ -361,6 +358,35 @@ const PosPage = () => {
   useBarcodeScanner(handleBarcodeScanned, {
     enabled: !isPaymentOpen && !isQuickAddOpen && !isSalesReturnOpen && !isCashDrawerOpen,
   });
+
+  // Consume any barcode scanned from another store page (Dashboard, Inventory, Khata, Billing, etc.)
+  const consumedGlobalScanRef = React.useRef(null);
+  useEffect(() => {
+    if (loading || !products || products.length === 0) return;
+    let pending = null;
+    try {
+      const raw = sessionStorage.getItem('naveedpos_pending_scan');
+      if (raw) {
+        pending = JSON.parse(raw);
+      }
+    } catch (_) {}
+
+    if (!pending?.code) return;
+    // Ignore stale scans older than 15 seconds or already consumed
+    if (Date.now() - Number(pending.ts || 0) > 15000) {
+      try {
+        sessionStorage.removeItem('naveedpos_pending_scan');
+      } catch (_) {}
+      return;
+    }
+    const scanKey = `${pending.code}_${pending.ts}`;
+    if (consumedGlobalScanRef.current === scanKey) return;
+    consumedGlobalScanRef.current = scanKey;
+    try {
+      sessionStorage.removeItem('naveedpos_pending_scan');
+    } catch (_) {}
+    handleBarcodeScanned(pending.code, pending.parsedPayload);
+  }, [loading, products, handleBarcodeScanned]);
 
   const handleProductCreated = (newProduct) => {
     if (!newProduct) return;

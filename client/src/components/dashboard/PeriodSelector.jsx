@@ -42,9 +42,9 @@ const PeriodSelector = ({
   };
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-2 sm:p-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white dark:bg-slate-900 p-2 sm:p-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm max-w-full overflow-x-hidden">
       {/* Pill Segmented Controls */}
-      <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl relative">
+      <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl relative overflow-x-auto no-scrollbar max-w-full">
         {PERIOD_OPTIONS.map((opt) => {
           const isActive = activePeriod === opt.id;
           return (
@@ -53,7 +53,7 @@ const PeriodSelector = ({
               type="button"
               disabled={isLoading}
               onClick={() => handleSelect(opt.id)}
-              className={`relative px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 z-10 select-none ${
+              className={`relative px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 z-10 select-none whitespace-nowrap flex-shrink-0 ${
                 isActive
                   ? 'text-white dark:text-white'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'

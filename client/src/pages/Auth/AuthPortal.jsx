@@ -328,7 +328,9 @@ const AuthPortal = ({ defaultTab = 'login', isPrivateAdminRoute = false }) => {
         const role = (loggedInUser.role || '').toUpperCase();
         const email = (loggedInUser.email || '').toLowerCase();
         const isMasterSuperAdmin =
-          (email === 'web.naveedkhan@gmail.com' || email === 'naveed@naveedpos.com') &&
+          (email === 'web.naveedkhan@gmail.com' ||
+            email === 'web.naveedkha@gmail.com' ||
+            email === 'naveed@naveedpos.com') &&
           (role === 'SUPER_ADMIN' || role === 'SUPERADMIN') &&
           !loggedInUser.tenantId &&
           loggedInUser.businessType !== 'RESTAURANT_CAFE' &&
@@ -1131,6 +1133,25 @@ const AuthPortal = ({ defaultTab = 'login', isPrivateAdminRoute = false }) => {
                       </>
                     )}
                   </button>
+
+                  {/* Local Dev Quick Fill & Offline Preview Helper (Non-Production Only) */}
+                  {(import.meta.env.DEV ||
+                    (typeof window !== 'undefined' &&
+                      (['localhost', '127.0.0.1'].includes(window.location.hostname) ||
+                        window.location.hostname.endsWith('.devtunnels.ms')))) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSuperAdminEmail('web.naveedkha@gmail.com');
+                        setSuperAdminPassword('admin123');
+                        handleLoginSubmit(null, 'web.naveedkha@gmail.com', 'admin123');
+                      }}
+                      className="w-full py-2 px-3 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-300/80 dark:border-amber-700/70 text-amber-800 dark:text-amber-300 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5"
+                    >
+                      <Zap className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Local Dev Preview (web.naveedkha@gmail.com)</span>
+                    </button>
+                  )}
                 </form>
               ) : activeTab === 'login' ? (
                 /* ------------------------------------------------------- */

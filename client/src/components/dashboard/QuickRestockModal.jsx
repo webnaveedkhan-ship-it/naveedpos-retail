@@ -49,6 +49,7 @@ const QuickRestockModal = ({ isOpen, onClose, product, onRestockSuccess }) => {
 
       const payload = {
         quantityToAdd: parsedQty,
+        fallbackProduct: product,
       };
 
       if (newCostPrice !== '' && !isNaN(Number(newCostPrice))) {
@@ -57,9 +58,17 @@ const QuickRestockModal = ({ isOpen, onClose, product, onRestockSuccess }) => {
 
       const res = await productService.quickRestock(product?._id, payload);
       if (res?.data?.success) {
+        const fallbackVariants = Array.isArray(product?.variants)
+          ? product.variants.map((v, idx) => {
+              const len = product.variants.length;
+              const addAmt = Math.floor(parsedQty / len) + (idx < parsedQty % len ? 1 : 0);
+              return { ...v, stockQuantity: Number(v.stockQuantity ?? 0) + addAmt };
+            })
+          : [];
         const returnedProduct = res.data.product || {
           ...product,
           stockQuantity: currentStock + parsedQty,
+          ...(fallbackVariants.length > 0 ? { variants: fallbackVariants } : {}),
         };
         if (onRestockSuccess) {
           onRestockSuccess(returnedProduct, parsedQty);

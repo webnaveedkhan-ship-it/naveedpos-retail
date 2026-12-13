@@ -918,23 +918,36 @@ const quickRestock = async (req, res, next) => {
       });
     }
 
-    const updateOps = {
-      $inc: { stockQuantity: qty },
-    };
-
-    if (newCostPrice !== undefined && !isNaN(Number(newCostPrice)) && Number(newCostPrice) >= 0) {
-      updateOps.costPrice = Number(newCostPrice);
-    }
-
-    const product = await Product.findOneAndUpdate(
-      { _id: req.params.id, tenantId },
-      updateOps,
-      { new: true }
-    );
+    const product = await Product.findOne({ _id: req.params.id, tenantId });
 
     if (!product) {
       return res.status(404).json({ success: false, message: 'Product not found in this store catalog.' });
     }
+
+    product.stockQuantity = (Number(product.stockQuantity) || 0) + qty;
+    if (newCostPrice !== undefined && !isNaN(Number(newCostPrice)) && Number(newCostPrice) >= 0) {
+      product.costPrice = Number(newCostPrice);
+    }
+
+    if (Array.isArray(product.variants) && product.variants.length > 0) {
+      const len = product.variants.length;
+      const baseShare = Math.floor(qty / len);
+      const remainder = qty % len;
+      const sortedIndices = product.variants
+        .map((v, i) => ({ i, stock: Number(v.stockQuantity || 0) }))
+        .sort((a, b) => a.stock - b.stock)
+        .map((x) => x.i);
+
+      sortedIndices.forEach((idx, rank) => {
+        const addAmt = baseShare + (rank < remainder ? 1 : 0);
+        if (addAmt > 0) {
+          product.variants[idx].stockQuantity =
+            (Number(product.variants[idx].stockQuantity) || 0) + addAmt;
+        }
+      });
+    }
+
+    await product.save();
 
     res.status(200).json({
       success: true,

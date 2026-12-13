@@ -31,17 +31,29 @@ import {
   CheckCircle,
   Tag,
   ChevronRight,
+  BarChart3,
+  ScanBarcode,
+  Scale,
+  Printer,
+  Edit3,
+  Save,
 } from 'lucide-react';
+import {
+  getStoreBusinessTiers,
+  initialIndustryPlans,
+  normalizePlan,
+} from './PlansAndPricing';
+import { superAdminService } from '../../services/api';
 import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  PieChart,
-  Pie,
   Cell,
 } from 'recharts';
 
@@ -88,66 +100,13 @@ const formatActivityTime = (date) => {
   return `${d.toLocaleDateString('en-PK', { month: 'short', day: 'numeric' })} · ${timeStr}`;
 };
 
-// Business Model Metadata & Badges
-const getBusinessTypeMeta = (businessType = '') => {
-  const b = (businessType || '').toUpperCase();
-  switch (b) {
-    case 'SUPERMARKET':
-    case 'GENERAL_STORE':
-      return {
-        label: 'SUPERMARKET',
-        icon: '🛒',
-        badgeBg: 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/20',
-      };
-    case 'WHOLESALE':
-      return {
-        label: 'WHOLESALE',
-        icon: '📦',
-        badgeBg: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20',
-      };
-    case 'PERFUME':
-      return {
-        label: 'PERFUME',
-        icon: '🧪',
-        badgeBg: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20',
-      };
-    case 'FOOTWEAR':
-      return {
-        label: 'FOOTWEAR',
-        icon: '👞',
-        badgeBg: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
-      };
-    case 'GARMENTS':
-      return {
-        label: 'GARMENTS',
-        icon: '👗',
-        badgeBg: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20',
-      };
-    case 'PHARMACY':
-      return {
-        label: 'PHARMACY',
-        icon: '💊',
-        badgeBg: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20',
-      };
-    case 'RESTAURANT_CAFE':
-      return {
-        label: 'RESTAURANT',
-        icon: '🍽️',
-        badgeBg: 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/20',
-      };
-    case 'COSMETICS':
-      return {
-        label: 'COSMETICS',
-        icon: '💄',
-        badgeBg: 'bg-pink-500/10 text-pink-700 dark:text-pink-300 border-pink-500/20',
-      };
-    default:
-      return {
-        label: 'RETAIL STORE',
-        icon: '🏪',
-        badgeBg: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20',
-      };
-  }
+// Business Model Metadata & Badges (Single Module: Supermart & Cash & Carry)
+const getBusinessTypeMeta = () => {
+  return {
+    label: 'SUPERMART & CASH & CARRY',
+    icon: '🛒',
+    badgeBg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
+  };
 };
 
 // Recharts Custom Tooltip for Timeframe Revenue Curve
@@ -201,7 +160,7 @@ const AnimatedNumber = ({ value, prefix = '', suffix = '' }) => {
     if (startVal === endVal) return;
 
     let startTime = null;
-    const duration = 600; // ms
+    const duration = 200; // ms - crisp and non-sluggish
 
     const step = (timestamp) => {
       if (!startTime) startTime = timestamp;
@@ -237,24 +196,68 @@ const TIMEFRAME_TABS = [
 ];
 
 const containerVariants = {
-  hidden: { opacity: 0 },
+  hidden: { opacity: 0.96 },
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.06,
-      delayChildren: 0.03,
+      staggerChildren: 0.02,
+      delayChildren: 0,
     },
   },
 };
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 14, scale: 0.99 },
+  hidden: { opacity: 0, y: 6 },
   visible: {
     opacity: 1,
     y: 0,
-    scale: 1,
-    transition: { duration: 0.3, ease: 'easeOut' },
+    transition: { duration: 0.16, ease: 'easeOut' },
   },
+};
+
+const getTimeframeStart = (tf) => {
+  const now = new Date();
+  const start = new Date(now);
+  if (tf === 'today') {
+    start.setHours(0, 0, 0, 0);
+  } else if (tf === 'weekly') {
+    const day = now.getDay();
+    start.setDate(now.getDate() + (day === 0 ? -6 : 1) - day);
+    start.setHours(0, 0, 0, 0);
+  } else if (tf === 'yearly') {
+    return new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+  } else {
+    return new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+  }
+  return start;
+};
+
+const getConfiguredSupermartRates = () => {
+  try {
+    const saved = localStorage.getItem('naveedpos_plans_pricing');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      const list = parsed?.GENERAL_STORE || parsed?.supermart;
+      if (Array.isArray(list) && list.length > 0) {
+        const tiers = list.map(normalizePlan);
+        const std =
+          tiers.find((p) => String(p.id || '').includes('pro') || String(p.id || '').includes('standard')) ||
+          tiers[0];
+        const ent =
+          tiers.find((p) => String(p.id || '').includes('enterprise') || String(p.id || '').includes('mega')) ||
+          tiers[tiers.length - 1];
+        return {
+          standard: Number(std?.monthlyPrice ?? std?.price ?? 3200) || 3200,
+          enterprise: Number(ent?.monthlyPrice ?? ent?.price ?? 5800) || 5800,
+        };
+      }
+    }
+  } catch {}
+  const fallbackTiers = getStoreBusinessTiers('GENERAL_STORE');
+  return {
+    standard: Number(fallbackTiers[0]?.monthlyPrice ?? 3200) || 3200,
+    enterprise: Number(fallbackTiers[1]?.monthlyPrice ?? 5800) || 5800,
+  };
 };
 
 const SuperAdminDashboard = ({
@@ -291,14 +294,105 @@ const SuperAdminDashboard = ({
     }
   };
 
-  // Activity Search & Event Type Filters
-  const [activitySearchQuery, setActivitySearchQuery] = useState('');
-  const [activityTypeFilter, setActivityTypeFilter] = useState('ALL');
+  // Stores Overview Search, Filter & Chart View Mode
+  const [storeSearchQuery, setStoreSearchQuery] = useState('');
+  const [storeViewFilter, setStoreViewFilter] = useState('ALL');
+  const [chartViewMode, setChartViewMode] = useState('bars');
 
-  // Pending payments awaiting approval
+  // Dynamic Plan Rates & Editable MRR Adjustment State
+  const [planRates, setPlanRates] = useState(() => getConfiguredSupermartRates());
+  const [mrrAdjustment, setMrrAdjustment] = useState(() => {
+    try {
+      const val = Number(localStorage.getItem('naveedpos_mrr_adjustment') || 0);
+      return isNaN(val) ? 0 : val;
+    } catch {
+      return 0;
+    }
+  });
+  const [isEditingRates, setIsEditingRates] = useState(false);
+  const [rateDraft, setRateDraft] = useState({
+    standard: String(planRates.standard),
+    enterprise: String(planRates.enterprise),
+    mrrAdjustment: String(mrrAdjustment),
+  });
+  const [savingRates, setSavingRates] = useState(false);
+
+  useEffect(() => {
+    const syncRates = () => {
+      const next = getConfiguredSupermartRates();
+      setPlanRates(next);
+      setRateDraft((prev) => ({
+        ...prev,
+        standard: String(next.standard),
+        enterprise: String(next.enterprise),
+      }));
+    };
+    window.addEventListener('naveedpos_plans_updated', syncRates);
+    window.addEventListener('storage', syncRates);
+    return () => {
+      window.removeEventListener('naveedpos_plans_updated', syncRates);
+      window.removeEventListener('storage', syncRates);
+    };
+  }, []);
+
+  const handleSaveRates = async (e) => {
+    e?.preventDefault?.();
+    const nextStd = Math.max(0, Number(rateDraft.standard) || 0);
+    const nextEnt = Math.max(0, Number(rateDraft.enterprise) || 0);
+    const nextDelta = Number(rateDraft.mrrAdjustment) || 0;
+
+    setPlanRates({ standard: nextStd, enterprise: nextEnt });
+    setMrrAdjustment(nextDelta);
+    setIsEditingRates(false);
+
+    try {
+      localStorage.setItem('naveedpos_mrr_adjustment', String(nextDelta));
+      const existingRaw = localStorage.getItem('naveedpos_plans_pricing');
+      const existingPlans = existingRaw ? JSON.parse(existingRaw) : { ...initialIndustryPlans };
+      const baseList =
+        Array.isArray(existingPlans.GENERAL_STORE) && existingPlans.GENERAL_STORE.length > 0
+          ? existingPlans.GENERAL_STORE
+          : initialIndustryPlans.GENERAL_STORE;
+      const updatedList = baseList.map((p) => {
+        const idLower = String(p.id || '').toLowerCase();
+        if (idLower.includes('enterprise') || idLower.includes('mega')) {
+          return normalizePlan({
+            ...p,
+            monthlyPrice: nextEnt,
+            price: nextEnt,
+            annualPrice: nextEnt * 10,
+            yearlyPrice: nextEnt * 10,
+          });
+        }
+        return normalizePlan({
+          ...p,
+          monthlyPrice: nextStd,
+          price: nextStd,
+          annualPrice: nextStd * 10,
+          yearlyPrice: nextStd * 10,
+        });
+      });
+      const updatedPlans = { ...existingPlans, GENERAL_STORE: updatedList };
+      localStorage.setItem('naveedpos_plans_pricing', JSON.stringify(updatedPlans));
+      window.dispatchEvent(new CustomEvent('naveedpos_plans_updated'));
+      setSavingRates(true);
+      await superAdminService.savePlans(updatedPlans).catch(() => {});
+    } catch {} finally {
+      setSavingRates(false);
+    }
+  };
+
+  // Pending payments awaiting approval (strictly 0 when empty)
   const pendingPayments = useMemo(() => {
-    return (payments || []).filter((p) => p.status === 'pending');
+    return (payments || []).filter((p) => String(p?.status || '').toLowerCase() === 'pending');
   }, [payments]);
+
+  const livePendingApprovalsCount = useMemo(() => {
+    if (Array.isArray(payments)) {
+      return pendingPayments.length;
+    }
+    return Number(metrics?.pendingPaymentsCount ?? 0);
+  }, [payments, pendingPayments, metrics]);
 
   // Stores in trial or with expiry in next 48-72 hours
   const expiringTrials = useMemo(() => {
@@ -396,7 +490,7 @@ const SuperAdminDashboard = ({
             planStr.includes('single')
           ) {
             starter++;
-            calculatedMrr += 1800;
+            calculatedMrr += planRates.standard;
           } else if (
             planStr === 'premium' ||
             planStr === 'yearly' ||
@@ -405,11 +499,11 @@ const SuperAdminDashboard = ({
             planStr.includes('mega')
           ) {
             enterprise++;
-            calculatedMrr += 6200;
+            calculatedMrr += planRates.enterprise;
           } else {
             // Pro / Standard
             pro++;
-            calculatedMrr += 3500;
+            calculatedMrr += planRates.standard;
           }
         }
       });
@@ -418,48 +512,111 @@ const SuperAdminDashboard = ({
     const fallbackStarter = metrics?.subscribersBreakdown?.basic || 0;
     const fallbackPro = metrics?.subscribersBreakdown?.standard || 0;
     const fallbackEnterprise = metrics?.subscribersBreakdown?.premium || 0;
+    const baseMrr =
+      Array.isArray(tenants) && tenants.length > 0
+        ? calculatedMrr
+        : Number(metrics?.mrr || 0);
 
     return {
       tierBreakdown: {
-        starter: starter || fallbackStarter,
-        pro: pro || fallbackPro,
-        enterprise: enterprise || fallbackEnterprise,
+        starter: Array.isArray(tenants) && tenants.length > 0 ? starter : fallbackStarter,
+        pro: Array.isArray(tenants) && tenants.length > 0 ? pro : fallbackPro,
+        enterprise: Array.isArray(tenants) && tenants.length > 0 ? enterprise : fallbackEnterprise,
       },
-      computedMrr: calculatedMrr > 0 ? calculatedMrr : metrics?.mrr || 24000,
+      computedMrr: Math.max(0, baseMrr + Number(mrrAdjustment || 0)),
     };
-  }, [tenants, metrics]);
+  }, [tenants, metrics, planRates, mrrAdjustment]);
 
   const currentPaidStores = storeCounts.activePaid;
   const totalPaidStores = currentPaidStores;
   const currentMrr = computedMrr;
 
-  // Timeframe Dynamic Period Metrics
+  // Stores expiring within next 7 days (non-expired, non-suspended)
+  const expiringSoonCount = useMemo(() => {
+    if (Array.isArray(tenants) && tenants.length > 0) {
+      const now = new Date();
+      const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      return tenants.filter((t) => {
+        if (t.status === 'suspended' || t.status === 'expired') return false;
+        const exp = t.subscriptionExpiresAt ? new Date(t.subscriptionExpiresAt) : null;
+        return exp && exp >= now && exp <= in7Days;
+      }).length;
+    }
+    return Number(metrics?.expiringSoonCount ?? metrics?.stores?.expiringSoon ?? 0);
+  }, [tenants, metrics]);
+
+  // Real Stores Additions Counts for Today / Weekly / Monthly / Yearly
+  const storeGrowthBreakdown = useMemo(() => {
+    const list = Array.isArray(tenants) ? tenants : [];
+    const todayStart = getTimeframeStart('today').getTime();
+    const weekStart = getTimeframeStart('weekly').getTime();
+    const monthStart = getTimeframeStart('monthly').getTime();
+    const yearStart = getTimeframeStart('yearly').getTime();
+
+    let today = 0;
+    let weekly = 0;
+    let monthly = 0;
+    let yearly = 0;
+
+    list.forEach((t) => {
+      const createdMs = t.createdAt ? new Date(t.createdAt).getTime() : 0;
+      if (!createdMs || isNaN(createdMs)) return;
+      if (createdMs >= todayStart) today++;
+      if (createdMs >= weekStart) weekly++;
+      if (createdMs >= monthStart) monthly++;
+      if (createdMs >= yearStart) yearly++;
+    });
+
+    return { today, weekly, monthly, yearly };
+  }, [tenants]);
+
+  // Dynamic Approved Payment Collections per Period
+  const approvedPaymentsSumByPeriod = useMemo(() => {
+    const start = getTimeframeStart(activeTimeframe).getTime();
+    return (payments || []).reduce((sum, p) => {
+      if (String(p?.status || '').toLowerCase() !== 'approved') return sum;
+      const dt = new Date(p.reviewedAt || p.createdAt || 0).getTime();
+      if (!dt || isNaN(dt) || dt < start) return sum;
+      return sum + Number(p.amount || 0);
+    }, 0);
+  }, [payments, activeTimeframe]);
+
+  // Timeframe Dynamic Period Metrics (zero static mock placeholders)
   const periodMeta = useMemo(() => {
     const tf = activeTimeframe;
-    const serverTf = metrics?.timeframe?.period === tf ? metrics.timeframe : null;
+    const periodNewStores = storeGrowthBreakdown[tf] ?? 0;
+    const hasTenants = Array.isArray(tenants) && tenants.length > 0;
+    const totalBills = hasTenants
+      ? tenants.reduce((sum, t) => sum + Number(t.usage?.ordersCount || 0), 0)
+      : Number(metrics?.totalBillsIssued || 0);
+    const totalGmv = hasTenants
+      ? tenants.reduce((sum, t) => sum + Number(t.usage?.totalSales || 0), 0)
+      : Number(metrics?.gmv || 0);
 
     if (tf === 'today') {
+      const dailyRunRate = Math.round(currentMrr / 30);
       return {
         label: 'Today',
         revenueTitle: "Today's Platform Revenue",
-        revenueSub: 'Realized subscription collections & active daily run rate',
-        revenue: serverTf?.periodRevenue || 11000,
-        growth: serverTf?.growthPercent || '+14.8% vs yesterday',
-        gmv: serverTf?.periodGmv || 62400,
-        bills: serverTf?.periodBillsIssued || 5,
-        newStores: serverTf?.newStoresCount || 2,
-        chartBadge: 'Hourly Rush',
+        revenueSub: 'Realized daily subscription run rate + approved receipts',
+        revenue: approvedPaymentsSumByPeriod > 0 ? approvedPaymentsSumByPeriod : dailyRunRate,
+        growth: `${currentPaidStores} Paid · ${storeCounts.trial} Trials`,
+        gmv: Math.round(totalGmv / 30),
+        bills: Math.max(0, Math.round(totalBills / 30)),
+        newStores: periodNewStores,
+        chartBadge: 'Today Stores & Rate',
       };
     } else if (tf === 'weekly') {
+      const weeklyRunRate = Math.round((currentMrr / 30) * 7);
       return {
         label: 'Weekly',
         revenueTitle: 'Weekly Platform Revenue',
         revenueSub: '7-day active billing & verified payment receipts',
-        revenue: serverTf?.periodRevenue || 35283,
-        growth: serverTf?.growthPercent || '+12.4% vs last week',
-        gmv: serverTf?.periodGmv || 324500,
-        bills: serverTf?.periodBillsIssued || 42,
-        newStores: serverTf?.newStoresCount || 4,
+        revenue: Math.max(weeklyRunRate, approvedPaymentsSumByPeriod),
+        growth: `${periodNewStores} New This Week`,
+        gmv: Math.round((totalGmv / 30) * 7),
+        bills: Math.max(0, Math.round((totalBills / 30) * 7)),
+        newStores: periodNewStores,
         chartBadge: '7-Day Run Rate',
       };
     } else if (tf === 'yearly') {
@@ -467,28 +624,36 @@ const SuperAdminDashboard = ({
         label: 'Yearly',
         revenueTitle: 'Annual Recurring Revenue (ARR)',
         revenueSub: '12-month contracted SaaS run rate & commercial renewals',
-        revenue: serverTf?.periodRevenue || (currentMrr * 12 + 35000),
-        growth: serverTf?.growthPercent || '+28.5% YoY',
-        gmv: serverTf?.periodGmv || 16800000,
-        bills: serverTf?.periodBillsIssued || 2150,
-        newStores: serverTf?.newStoresCount || 8,
-        chartBadge: 'Annual ARR Expansion',
+        revenue: Math.max(currentMrr * 12, approvedPaymentsSumByPeriod),
+        growth: `${storeCounts.total} Total Marts`,
+        gmv: totalGmv * 12,
+        bills: totalBills * 12,
+        newStores: periodNewStores,
+        chartBadge: 'Annual ARR Run Rate',
       };
     } else {
-      // Monthly default
       return {
         label: 'Monthly',
         revenueTitle: 'Monthly Recurring Revenue (MRR)',
         revenueSub: 'Active monthly contracted subscription volume',
-        revenue: serverTf?.periodRevenue || currentMrr,
-        growth: serverTf?.growthPercent || '+16.2% vs last month',
-        gmv: serverTf?.periodGmv || 1420000,
-        bills: serverTf?.periodBillsIssued || 185,
-        newStores: serverTf?.newStoresCount || 8,
-        chartBadge: 'MRR Growth Curve',
+        revenue: Math.max(currentMrr, approvedPaymentsSumByPeriod),
+        growth: `${storeCounts.activePaid} Active Paid`,
+        gmv: totalGmv,
+        bills: totalBills,
+        newStores: periodNewStores,
+        chartBadge: 'MRR Active Run Rate',
       };
     }
-  }, [activeTimeframe, metrics, currentMrr]);
+  }, [
+    activeTimeframe,
+    tenants,
+    metrics,
+    currentMrr,
+    currentPaidStores,
+    storeCounts,
+    storeGrowthBreakdown,
+    approvedPaymentsSumByPeriod,
+  ]);
 
   // Dynamic Chart Data for the Selected Timeframe
   const timeframeChartData = useMemo(() => {
@@ -564,209 +729,134 @@ const SuperAdminDashboard = ({
     }
   }, [activeTimeframe, metrics, periodMeta, currentPaidStores]);
 
-  // Subscription Tier Distribution Data for Donut Chart
+  // Subscription Tier Distribution Data: 14-Day Free Trial + Standard Plan + Premium Plan (live rates)
   const tierChartData = useMemo(() => {
-    const starterVal = Number(tierBreakdown?.starter || 0);
-    const proVal = Number(tierBreakdown?.pro || 0);
-    const enterpriseVal = Number(tierBreakdown?.enterprise || 0);
-    const totalPaid = starterVal + proVal + enterpriseVal;
-    if (totalPaid > 0) {
-      return [
-        { name: 'Pro / Standard', value: proVal, color: '#10b981', price: 'Rs. 3,500/mo' },
-        { name: 'Starter', value: starterVal, color: '#3b82f6', price: 'Rs. 1,800/mo' },
-        { name: 'Enterprise', value: enterpriseVal, color: '#8b5cf6', price: 'Rs. 6,200/mo' },
-      ].filter((d) => d.value > 0);
-    }
+    const plan1Val = Number(tierBreakdown?.starter || 0) + Number(tierBreakdown?.pro || 0);
+    const plan2Val = Number(tierBreakdown?.enterprise || 0);
+    const trialVal = Number(storeCounts?.trial || 0);
     return [
-      { name: 'Pro / Standard', value: 1, color: '#10b981', price: 'Rs. 3,500/mo' },
+      { name: '14-Day Free Trial', value: trialVal, color: '#f59e0b', price: 'Rs. 0 / 14 Days' },
+      {
+        name: 'Standard Plan',
+        value: plan1Val,
+        color: '#10b981',
+        price: `Rs. ${Number(planRates.standard || 0).toLocaleString('en-PK')}/mo`,
+      },
+      {
+        name: 'Premium Plan',
+        value: plan2Val,
+        color: '#6366f1',
+        price: `Rs. ${Number(planRates.enterprise || 0).toLocaleString('en-PK')}/mo`,
+      },
     ];
-  }, [tierBreakdown]);
+  }, [tierBreakdown, storeCounts, planRates]);
 
-  // Structured Recent Activities for the Selected Timeframe
-  const rawActivities = useMemo(() => {
-    // 1. If backend sent recentActivities for this timeframe, use it
-    if (
-      Array.isArray(metrics?.recentActivities) &&
-      metrics?.recentActivities.length > 0 &&
-      metrics?.timeframe?.period === activeTimeframe
-    ) {
-      return metrics.recentActivities;
-    }
-
-    // 2. Fallback: Dynamically build from auditLogs, tenants, and payments
+  // Structured Stores Overview for Today / Weekly / Monthly / Yearly (strictly stores, not sales)
+  const timeframeStoresSummary = useMemo(() => {
+    const list = Array.isArray(tenants) ? tenants : [];
     const now = new Date();
-    let start = new Date(now);
-    let end = new Date(now);
+    const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const periodStartMs = getTimeframeStart(activeTimeframe).getTime();
 
-    if (activeTimeframe === 'today') {
-      start.setHours(0, 0, 0, 0);
-      end.setHours(23, 59, 59, 999);
-    } else if (activeTimeframe === 'weekly') {
-      const dayOfWeek = now.getDay();
-      const diffToMonday = (dayOfWeek === 0 ? -6 : 1) - dayOfWeek;
-      start.setDate(now.getDate() + diffToMonday);
-      start.setHours(0, 0, 0, 0);
-      end = new Date(start);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-    } else if (activeTimeframe === 'yearly') {
-      start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
-      end = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
-    } else {
-      // Monthly
-      start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-      end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-    }
+    const mapped = list.map((t) => {
+      const createdAt = t.createdAt ? new Date(t.createdAt) : null;
+      const createdValid = createdAt && !isNaN(createdAt.getTime()) ? createdAt : null;
+      const isAddedInPeriod = Boolean(createdValid && createdValid.getTime() >= periodStartMs);
 
-    const tenantMap = {};
-    (tenants || []).forEach((t) => {
-      tenantMap[t._id] = t;
+      const exp = t.subscriptionExpiresAt ? new Date(t.subscriptionExpiresAt) : null;
+      const expValid = exp && !isNaN(exp.getTime()) ? exp : null;
+      const daysLeft = expValid ? Math.ceil((expValid.getTime() - now.getTime()) / 86400000) : null;
+
+      const rawStatus = String(t.status || '').toLowerCase();
+      const planStr = String(t.tierId || t.plan || '').toLowerCase();
+      const isExpired = rawStatus === 'expired' || rawStatus === 'suspended' || (expValid && expValid < now);
+      const isTrial = !isExpired && (rawStatus === 'trial' || planStr.includes('trial') || planStr === 'free');
+      const isPaid = !isExpired && !isTrial;
+      const isPremiumPlan =
+        isPaid &&
+        (planStr.includes('enterprise') ||
+          planStr.includes('premium') ||
+          planStr.includes('mega') ||
+          planStr === 'yearly');
+      const isStandardPlan = isPaid && !isPremiumPlan;
+      const isExpiringSoon = !isExpired && Boolean(expValid && expValid >= now && expValid <= in7Days);
+
+      const planLabel = isTrial
+        ? '14-Day Free Trial'
+        : isPremiumPlan
+        ? 'Premium Plan'
+        : 'Standard Plan';
+
+      const statusLabel =
+        rawStatus === 'suspended'
+          ? 'Suspended'
+          : isExpired
+          ? 'Expired'
+          : isTrial
+          ? '14-Day Trial'
+          : 'Paid Active';
+
+      return {
+        ...t,
+        _createdValid: createdValid,
+        _isAddedInPeriod: isAddedInPeriod,
+        _expValid: expValid,
+        _daysLeft: daysLeft,
+        _isTrial: isTrial,
+        _isPaid: isPaid,
+        _isStandardPlan: isStandardPlan,
+        _isPremiumPlan: isPremiumPlan,
+        _isExpired: isExpired,
+        _isExpiringSoon: isExpiringSoon,
+        _planLabel: planLabel,
+        _statusLabel: statusLabel,
+      };
     });
 
-    const events = [];
+    const addedInPeriodCount = mapped.filter((s) => s._isAddedInPeriod).length;
+    const paidCount = mapped.filter((s) => s._isPaid).length;
+    const standardCount = mapped.filter((s) => s._isStandardPlan).length;
+    const premiumCount = mapped.filter((s) => s._isPremiumPlan).length;
+    const trialCount = mapped.filter((s) => s._isTrial).length;
+    const expiringCount = mapped.filter((s) => s._isExpiringSoon).length;
+    const inactiveCount = mapped.filter((s) => s._isExpired).length;
 
-    // Audit Logs
-    (auditLogs || []).forEach((log) => {
-      const rawDate = log.createdAt || log.timestamp || log.date;
-      const logDate = rawDate ? new Date(rawDate) : new Date();
-      const validDate = isNaN(logDate.getTime()) ? new Date() : logDate;
-      if (validDate < start || validDate > end) return;
-
-      const t = (log.targetTenantId && tenantMap[log.targetTenantId]) || {};
-      const bType = log.details?.businessType || t.businessType || 'GENERAL_STORE';
-      const meta = getBusinessTypeMeta(bType);
-
-      let eventType = 'Store Created';
-      let planName = log.details?.planName || log.details?.plan || t.plan || 'Standard License';
-      let amount = Number(log.details?.amount || 0);
-      let status = log.details?.status || 'Approved';
-
-      const act = (log.action || '').toUpperCase();
-      if (act.includes('STORE_ACTIVATED') || act.includes('TENANT_CREATED')) {
-        if ((planName || '').toLowerCase().includes('trial') || (log.details?.plan || '').toLowerCase() === 'trial') {
-          eventType = 'New Trial';
-          status = 'Trial';
-          amount = 0;
-        } else {
-          eventType = 'Store Created';
-          status = 'Approved';
-          if (!amount) amount = 3500;
+    const q = storeSearchQuery.trim().toLowerCase();
+    const visibleStores = mapped
+      .filter((s) => {
+        if (storeViewFilter === 'NEW' && !s._isAddedInPeriod) return false;
+        if (storeViewFilter === 'PAID' && !s._isPaid) return false;
+        if (storeViewFilter === 'STANDARD' && !s._isStandardPlan) return false;
+        if (storeViewFilter === 'PREMIUM' && !s._isPremiumPlan) return false;
+        if (storeViewFilter === 'TRIAL' && !s._isTrial) return false;
+        if (storeViewFilter === 'EXPIRING' && !s._isExpiringSoon && !s._isExpired) return false;
+        if (q) {
+          const hay = [s.name, s.ownerName, s.ownerEmail, s.phone, s.city, s.slug, s._planLabel]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
         }
-      } else if (act.includes('PAYMENT_APPROVED')) {
-        eventType = 'Payment Approved';
-        status = 'Approved';
-        if (!amount) amount = Number(log.details?.amount || 5500);
-      } else if (act.includes('PLAN_LIMITS_UPDATED') || act.includes('PLAN_OVERRIDE')) {
-        eventType = 'Plan Upgraded';
-        status = 'Approved';
-        if (!amount) amount = 4500;
-      } else if (act.includes('EXTEND')) {
-        eventType = 'Subscription Extended';
-        status = 'Approved';
-        if (!amount) amount = 3000;
-      }
-
-      events.push({
-        _id: log._id || `act_${validDate.getTime()}`,
-        date: validDate,
-        formattedTime: formatActivityTime(validDate),
-        storeId: log.targetTenantId || t._id,
-        storeName: log.targetTenantName || t.name || 'Merchant Store',
-        businessType: bType,
-        businessTypeLabel: meta.label,
-        businessTypeIcon: meta.icon,
-        businessTypeBadgeBg: meta.badgeBg,
-        eventType,
-        planName,
-        amount,
-        amountFormatted: amount > 0 ? `Rs. ${amount.toLocaleString('en-PK')}` : 'Trial (Rs. 0)',
-        status,
-        actorName: log.actorName || 'Naveed Khan (Platform Master)',
-        notes: log.details?.tid ? `TID: ${log.details.tid}` : (log.details?.reason || ''),
-      });
-    });
-
-    // Payments
-    (payments || []).forEach((p) => {
-      const rawDate = p.reviewedAt || p.createdAt || p.date;
-      const pDate = rawDate ? new Date(rawDate) : new Date();
-      const validDate = isNaN(pDate.getTime()) ? new Date() : pDate;
-      if (validDate < start || validDate > end) return;
-
-      const t = (p.tenantId && tenantMap[p.tenantId]) || {};
-      const bType = t.businessType || 'GENERAL_STORE';
-      const meta = getBusinessTypeMeta(bType);
-
-      const isApproved = (p.status || '').toLowerCase() === 'approved';
-      const eventType = isApproved ? 'Payment Approved' : 'Payment Submitted';
-      const status = isApproved ? 'Approved' : 'Pending';
-      const amount = Number(p.amount || 0);
-      const planName = p.planTier ? `${p.planTier.toUpperCase()} License` : 'Standard License';
-
-      events.push({
-        _id: p._id ? `pay_${p._id}` : `act_${validDate.getTime()}`,
-        date: validDate,
-        formattedTime: formatActivityTime(validDate),
-        storeId: p.tenantId,
-        storeName: p.storeName || p.tenantName || t.name || 'Merchant Store',
-        businessType: bType,
-        businessTypeLabel: meta.label,
-        businessTypeIcon: meta.icon,
-        businessTypeBadgeBg: meta.badgeBg,
-        eventType,
-        planName,
-        amount,
-        amountFormatted: amount > 0 ? `Rs. ${amount.toLocaleString('en-PK')}` : 'Trial (Rs. 0)',
-        status,
-        actorName: p.reviewedByName || 'Store Merchant',
-        notes: p.transactionId ? `TID: ${p.transactionId}` : `${p.paymentMethod || 'IBFT'} Verification`,
-      });
-    });
-
-    const seen = new Set();
-    const unique = [];
-    events.forEach((ev) => {
-      const validDate = ev.date && !isNaN(new Date(ev.date).getTime()) ? new Date(ev.date) : new Date();
-      const dayKey = validDate.toISOString().slice(0, 10);
-      const key = `${ev.storeName}_${ev.eventType}_${dayKey}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        unique.push(ev);
-      }
-    });
-
-    unique.sort((a, b) => new Date(b.date) - new Date(a.date));
-    return unique;
-  }, [metrics, activeTimeframe, auditLogs, tenants, payments]);
-
-  // Filtered Activities by Search Term and Event Type Filter
-  const filteredActivities = useMemo(() => {
-    let list = [...rawActivities];
-    const q = activitySearchQuery.trim().toLowerCase();
-
-    if (q) {
-      list = list.filter(
-        (a) =>
-          (a.storeName && a.storeName.toLowerCase().includes(q)) ||
-          (a.businessType && a.businessType.toLowerCase().includes(q)) ||
-          (a.planName && a.planName.toLowerCase().includes(q)) ||
-          (a.notes && a.notes.toLowerCase().includes(q)) ||
-          (a.eventType && a.eventType.toLowerCase().includes(q))
-      );
-    }
-
-    if (activityTypeFilter !== 'ALL') {
-      list = list.filter((a) => {
-        if (activityTypeFilter === 'TRIAL') return a.eventType === 'New Trial';
-        if (activityTypeFilter === 'PAYMENT') return a.eventType === 'Payment Approved' || a.eventType === 'Payment Submitted';
-        if (activityTypeFilter === 'UPGRADE') return a.eventType === 'Plan Upgraded' || a.eventType === 'Subscription Extended';
-        if (activityTypeFilter === 'STORE') return a.eventType === 'Store Created';
         return true;
+      })
+      .sort((a, b) => {
+        const aMs = a._createdValid ? a._createdValid.getTime() : 0;
+        const bMs = b._createdValid ? b._createdValid.getTime() : 0;
+        return bMs - aMs;
       });
-    }
 
-    return list;
-  }, [rawActivities, activitySearchQuery, activityTypeFilter]);
+    return {
+      totalStores: mapped.length,
+      addedInPeriodCount,
+      paidCount,
+      standardCount,
+      premiumCount,
+      trialCount,
+      expiringCount,
+      inactiveCount,
+      visibleStores,
+    };
+  }, [tenants, activeTimeframe, storeSearchQuery, storeViewFilter]);
 
   return (
     <motion.div
@@ -861,7 +951,7 @@ const SuperAdminDashboard = ({
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
             }`}
-            title={autoRefresh ? 'Pause 12s automatic polling' : 'Resume 12s automatic polling'}
+            title={autoRefresh ? 'Pause 30s automatic polling' : 'Resume 30s automatic polling'}
           >
             {autoRefresh ? (
               <>
@@ -891,147 +981,174 @@ const SuperAdminDashboard = ({
       </motion.div>
 
       {/* ------------------------------------------------------------- */}
-      {/* SECTION 1: TOP 4 HIGH-CONTRAST BENTO KPI CARDS               */}
+      {/* SECTION 1: TOP 5 SUPERMART & CASH & CARRY KPI SUMMARY CARDS   */}
       {/* ------------------------------------------------------------- */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
-        {/* Card 1: Revenue (Dynamic to Timeframe) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4">
+        {/* Card 1: Total Supermarts */}
         <motion.div
           variants={itemVariants}
           whileHover={{ y: -4, transition: { duration: 0.2 } }}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs dark:shadow-xl dark:shadow-black/40 relative overflow-hidden flex flex-col justify-between"
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs dark:shadow-xl dark:shadow-black/40 relative overflow-hidden flex flex-col justify-between"
         >
-          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500" />
+          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-indigo-500 via-purple-400 to-indigo-500" />
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {periodMeta.revenueTitle}
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                Total Supermarts
               </span>
-              <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
-                <TrendingUp className="w-5 h-5" />
+              <div className="p-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400">
+                <Building2 className="w-4 h-4" />
               </div>
             </div>
-            <div className="flex items-baseline space-x-2">
-              <span className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                <AnimatedNumber value={periodMeta.revenue} prefix="Rs. " />
-              </span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                {periodMeta.growth}
-              </span>
+            <div className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              <AnimatedNumber value={storeCounts.total} suffix=" Stores" />
             </div>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80">
-            {periodMeta.revenueSub}
-          </p>
-        </motion.div>
-
-        {/* Card 2: Total Platform Volume (GMV) */}
-        <motion.div
-          variants={itemVariants}
-          whileHover={{ y: -4, transition: { duration: 0.2 } }}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs dark:shadow-xl dark:shadow-black/40 relative overflow-hidden flex flex-col justify-between"
-        >
-          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-blue-500 via-cyan-400 to-blue-500" />
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Platform Gross Volume ({periodMeta.label})
-              </span>
-              <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400">
-                <DollarSign className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="flex items-baseline space-x-2">
-              <span className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                <AnimatedNumber value={periodMeta.gmv} prefix="Rs. " />
-              </span>
-            </div>
-          </div>
-          <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400">Processed sales turnover</span>
-            <span className="text-slate-700 dark:text-slate-300 font-semibold font-mono">
-              <AnimatedNumber value={periodMeta.bills} suffix=" receipts" />
+          <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
+            <span className="text-slate-500 dark:text-slate-400">MRR Run Rate</span>
+            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+              Rs. {Number(currentMrr || 0).toLocaleString('en-PK')}
             </span>
           </div>
         </motion.div>
 
-        {/* Card 3: Store Network Status & Onboardings */}
+        {/* Card 2: Active 14-Day Trials */}
         <motion.div
           variants={itemVariants}
           whileHover={{ y: -4, transition: { duration: 0.2 } }}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs dark:shadow-xl dark:shadow-black/40 relative overflow-hidden flex flex-col justify-between"
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs dark:shadow-xl dark:shadow-black/40 relative overflow-hidden flex flex-col justify-between"
         >
-          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-indigo-500 via-purple-400 to-indigo-500" />
+          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-500" />
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Store Network Status</span>
-              <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400">
-                <Building2 className="w-5 h-5" />
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                Active 14-Day Trials
+              </span>
+              <div className="p-2 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-600 dark:text-sky-400">
+                <Sparkles className="w-4 h-4" />
               </div>
             </div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white tracking-tight mb-2.5 flex items-center">
-              <AnimatedNumber value={storeCounts.total} suffix=" Stores" />
+            <div className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              <AnimatedNumber value={storeCounts.trial} suffix=" Trials" />
             </div>
-            {/* Visual Breakdown Badges: Only Paid, Trial, and Expired */}
-            <div className="flex flex-wrap gap-1.5">
-              <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
+            <span className="text-slate-500 dark:text-slate-400">Live 14-day marts</span>
+            <button
+              onClick={() => onNavigateTab('tenants')}
+              className="text-sky-600 dark:text-sky-400 font-bold hover:underline"
+            >
+              View Directory →
+            </button>
+          </div>
+        </motion.div>
+
+        {/* Card 3: Paid Subscriptions & Revenue */}
+        <motion.div
+          variants={itemVariants}
+          whileHover={{ y: -4, transition: { duration: 0.2 } }}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs dark:shadow-xl dark:shadow-black/40 relative overflow-hidden flex flex-col justify-between"
+        >
+          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500" />
+          <div>
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                Paid Subscriptions
+              </span>
+              <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="flex items-baseline justify-between gap-1">
+              <span className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                 <AnimatedNumber value={storeCounts.activePaid} suffix=" Paid" />
               </span>
-              <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
-                <AnimatedNumber value={storeCounts.trial} suffix=" Trial" />
-              </span>
-              <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block" />
-                <AnimatedNumber value={storeCounts.expired} suffix=" Expired" />
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                {periodMeta.growth}
               </span>
             </div>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80">
-            Managed merchant retail network across Pakistan
-          </p>
+          <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
+            <span className="text-slate-500 dark:text-slate-400">{periodMeta.label} Rev</span>
+            <span className="font-mono font-bold text-slate-900 dark:text-white">
+              Rs. {Number(periodMeta.revenue || 0).toLocaleString('en-PK')}
+            </span>
+          </div>
         </motion.div>
 
-        {/* Card 4: Action Required (Pending Approvals) */}
+        {/* Card 4: Expiring Soon (Next 7 Days) */}
         <motion.div
           variants={itemVariants}
           whileHover={{ y: -4, transition: { duration: 0.2 } }}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs dark:shadow-xl dark:shadow-black/40 relative overflow-hidden flex flex-col justify-between"
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs dark:shadow-xl dark:shadow-black/40 relative overflow-hidden flex flex-col justify-between"
+        >
+          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-rose-500 via-orange-400 to-rose-500" />
+          <div>
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                Expiring (Next 7d)
+              </span>
+              <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-black text-rose-600 dark:text-rose-400 tracking-tight">
+              <AnimatedNumber value={expiringSoonCount} suffix=" Marts" />
+            </div>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
+            <span className="text-slate-500 dark:text-slate-400">{storeCounts.expired} Already Expired</span>
+            <button
+              onClick={() => onNavigateTab('tenants')}
+              className="text-rose-600 dark:text-rose-400 font-bold hover:underline"
+            >
+              Extend →
+            </button>
+          </div>
+        </motion.div>
+
+        {/* Card 5: Pending Payment Approvals */}
+        <motion.div
+          variants={itemVariants}
+          whileHover={{ y: -4, transition: { duration: 0.2 } }}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs dark:shadow-xl dark:shadow-black/40 relative overflow-hidden flex flex-col justify-between"
         >
           <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-500 via-orange-400 to-amber-500" />
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Action Required</span>
-              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400">
-                <Clock className="w-5 h-5" />
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                Pending Approvals
+              </span>
+              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400">
+                <Clock className="w-4 h-4" />
               </div>
             </div>
             <div className="flex items-center space-x-2">
-              {(metrics?.pendingPaymentsCount || 0) > 0 ? (
+              {livePendingApprovalsCount > 0 ? (
                 <>
-                  <span className="relative flex h-3 w-3">
+                  <span className="relative flex h-2.5 w-2.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
                   </span>
                   <span className="text-2xl font-black text-amber-600 dark:text-amber-400 tracking-tight">
-                    <AnimatedNumber value={metrics?.pendingPaymentsCount || 0} suffix=" Pending" />
+                    <AnimatedNumber value={livePendingApprovalsCount} suffix=" Slips" />
                   </span>
                 </>
               ) : (
-                <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight flex items-center gap-1.5">
-                  <CheckCircle2 className="w-6 h-6 text-emerald-500" />
-                  <span>All Clear</span>
+                <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight flex items-center gap-1.5">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                  <span>0 Pending</span>
                 </span>
               )}
             </div>
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
-            <span className="text-xs text-slate-500 dark:text-slate-400">JazzCash / EasyPaisa / Bank</span>
+          <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">JazzCash / Bank</span>
             <button
               onClick={() => onNavigateTab('payments')}
-              className="px-2.5 py-1 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold rounded-lg transition inline-flex items-center space-x-1"
+              className="px-2 py-0.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-bold rounded-lg transition inline-flex items-center space-x-1"
             >
-              <span>Review Slips</span>
+              <span>Review</span>
               <ArrowRight className="w-3 h-3" />
             </button>
           </div>
@@ -1039,168 +1156,406 @@ const SuperAdminDashboard = ({
       </div>
 
       {/* ------------------------------------------------------------- */}
-      {/* SECTION 2: CLEAN RECHARTS ANALYTICS CHARTS                    */}
+      {/* SECTION 1.5: SUPERMART & CASH & CARRY PLATFORM CAPABILITIES   */}
+      {/* ------------------------------------------------------------- */}
+      <motion.div
+        variants={itemVariants}
+        className="bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/50 rounded-2xl p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shadow-xs flex-shrink-0">
+            🛒
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-black text-slate-900 dark:text-white">
+                Single Active Module: Supermart &amp; Cash &amp; Carry
+              </span>
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                سپر مارکیٹ اور کیش اینڈ کیری
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+              All merchant stores operate on the unified Cash &amp; Carry retail engine with live Inventory Barcode Scanner &amp; Smart Khata.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold">
+          <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-800/60 text-slate-800 dark:text-slate-200">
+            <ScanBarcode className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+            <span className="truncate">Inventory Scanner</span>
+          </div>
+          <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-800/60 text-slate-800 dark:text-slate-200">
+            <Scale className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 flex-shrink-0" />
+            <span className="truncate">Loose KG / Cartons</span>
+          </div>
+          <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-800/60 text-slate-800 dark:text-slate-200">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+            <span className="truncate">30-Day Expiry Alert</span>
+          </div>
+          <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-800/60 text-slate-800 dark:text-slate-200">
+            <Printer className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 flex-shrink-0" />
+            <span className="truncate">80mm Urdu + Khata</span>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* ------------------------------------------------------------- */}
+      {/* SECTION 2: EASY-TO-UNDERSTAND VISUAL ANALYTICS DIAGRAMS       */}
       {/* ------------------------------------------------------------- */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Chart 1: Platform Revenue & Growth Curve (65% width) */}
+        {/* Chart 1: Easy Revenue Overview (Bar / Trend Switcher) */}
         <motion.div
           variants={itemVariants}
-          className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs dark:shadow-xl dark:shadow-black/40 min-w-0"
+          className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs dark:shadow-xl dark:shadow-black/40 min-w-0 flex flex-col justify-between"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-            <div>
-              <div className="flex items-center space-x-2">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
-                  Platform Revenue & Growth Curve ({periodMeta.label})
-                </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                  {periodMeta.chartBadge}
-                </span>
+          <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base font-black text-slate-900 dark:text-white tracking-tight">
+                    Revenue Overview ({periodMeta.label})
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                    آمدنی کا خلاصہ
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Simple breakdown of Supermart &amp; Cash &amp; Carry subscription earnings ({periodMeta.label.toLowerCase()})
+                </p>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Dynamic {periodMeta.label.toLowerCase()} SaaS collections & commercial billing across Pakistan
-              </p>
+
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <div className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setChartViewMode('bars')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition flex items-center gap-1 ${
+                      chartViewMode === 'bars'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <BarChart3 className="w-3.5 h-3.5" />
+                    <span>Bars</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChartViewMode('trend')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition flex items-center gap-1 ${
+                      chartViewMode === 'trend'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    <span>Trend</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center space-x-1.5 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="text-xs font-mono font-black text-emerald-700 dark:text-emerald-300">
+                    <AnimatedNumber value={periodMeta.revenue} prefix="Rs. " />
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center space-x-2 bg-slate-100 dark:bg-slate-950/80 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 self-start sm:self-auto">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse"></span>
-              <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-200">
-                {periodMeta.label} Volume: <AnimatedNumber value={periodMeta.revenue} prefix="Rs. " />
+
+            {/* Chart Container with clean visible Y-axis */}
+            <div className="h-[265px] w-full">
+              <ResponsiveContainer width="100%" height={265}>
+                {chartViewMode === 'bars' ? (
+                  <BarChart data={timeframeChartData} margin={{ top: 10, right: 12, left: 4, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#94a3b8" opacity={0.22} />
+                    <XAxis
+                      dataKey="month"
+                      stroke="#64748b"
+                      tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }}
+                      tickLine={false}
+                      axisLine={false}
+                      dy={6}
+                    />
+                    <YAxis
+                      width={58}
+                      stroke="#64748b"
+                      tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }}
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(val) =>
+                        val >= 1000 ? `Rs. ${Math.round(val / 1000)}k` : `Rs. ${val}`
+                      }
+                    />
+                    <Tooltip content={<CustomAreaTooltip />} cursor={{ fill: 'rgba(16, 185, 129, 0.08)' }} />
+                    <Bar
+                      dataKey="revenue"
+                      fill="#10b981"
+                      radius={[8, 8, 2, 2]}
+                      maxBarSize={44}
+                    />
+                  </BarChart>
+                ) : (
+                  <AreaChart data={timeframeChartData} margin={{ top: 10, right: 12, left: 4, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="mrrGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#94a3b8" opacity={0.22} />
+                    <XAxis
+                      dataKey="month"
+                      stroke="#64748b"
+                      tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }}
+                      tickLine={false}
+                      axisLine={false}
+                      dy={6}
+                    />
+                    <YAxis
+                      width={58}
+                      stroke="#64748b"
+                      tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }}
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(val) =>
+                        val >= 1000 ? `Rs. ${Math.round(val / 1000)}k` : `Rs. ${val}`
+                      }
+                    />
+                    <Tooltip content={<CustomAreaTooltip />} />
+                    <Area
+                      type="monotone"
+                      dataKey="revenue"
+                      stroke="#10b981"
+                      strokeWidth={3}
+                      fillOpacity={1}
+                      fill="url(#mrrGradient)"
+                      dot={{ r: 4, fill: '#10b981', strokeWidth: 2, stroke: '#ffffff' }}
+                      activeDot={{ r: 6, fill: '#10b981', strokeWidth: 2, stroke: '#ffffff' }}
+                    />
+                  </AreaChart>
+                )}
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Plain-Language Quick Takeaway Strip */}
+          <div className="mt-4 pt-3.5 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Growth Rate:</span>
+              <span className="font-bold text-emerald-600 dark:text-emerald-400">{periodMeta.growth}</span>
+            </div>
+            <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-slate-500 dark:text-slate-400">POS Receipts:</span>
+              <span className="font-mono font-bold text-slate-900 dark:text-white">
+                {Number(periodMeta.bills || 0).toLocaleString('en-PK')}
+              </span>
+            </div>
+            <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Paid Avg / Mo:</span>
+              <span className="font-mono font-bold text-slate-900 dark:text-white">
+                Rs. {totalPaidStores > 0 ? Math.round(currentMrr / totalPaidStores).toLocaleString('en-PK') : 0}
               </span>
             </div>
           </div>
-
-          {/* Area Chart Container */}
-          <div className="h-[280px] w-full">
-            <ResponsiveContainer width="100%" height={280}>
-              <AreaChart data={timeframeChartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="mrrGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke="#64748b"
-                  opacity={0.2}
-                />
-                <XAxis
-                  dataKey="month"
-                  stroke="#64748b"
-                  tick={{ fill: '#64748b', fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  dy={8}
-                />
-                <YAxis
-                  stroke="#64748b"
-                  tick={{ fill: '#64748b', fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(val) => `Rs. ${(val / 1000).toFixed(0)}k`}
-                  dx={-4}
-                />
-                <Tooltip content={<CustomAreaTooltip />} />
-                <Area
-                  type="monotone"
-                  dataKey="revenue"
-                  stroke="#10b981"
-                  strokeWidth={2.5}
-                  fillOpacity={1}
-                  fill="url(#mrrGradient)"
-                  dot={{ r: 4, fill: '#10b981', strokeWidth: 1.5, stroke: '#ffffff' }}
-                  activeDot={{ r: 6, fill: '#10b981', strokeWidth: 2, stroke: '#ffffff' }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
         </motion.div>
 
-        {/* Chart 2: Subscription Tier Distribution (35% width) */}
+        {/* Chart 2: Clear Store Health & Plan Progress Diagram (35% width) */}
         <motion.div
           variants={itemVariants}
           className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs dark:shadow-xl dark:shadow-black/40 flex flex-col justify-between min-w-0"
         >
-          <div>
-            <div className="flex items-center justify-between mb-4">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
-                  Tier Breakdown
+                <h3 className="text-base font-black text-slate-900 dark:text-white tracking-tight">
+                  Stores &amp; Plan Split
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Active paid commercial licenses
+                  اسٹورز اور پلان کی تقسیم
                 </p>
               </div>
-              <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                {totalPaidStores} Paid
-              </span>
-            </div>
-
-            {/* Donut Chart Container */}
-            <div className="h-[180px] w-full flex items-center justify-center relative">
-              <ResponsiveContainer width="100%" height={180}>
-                <PieChart>
-                  <Pie
-                    data={tierChartData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={75}
-                    paddingAngle={4}
-                    dataKey="value"
-                  >
-                    {tierChartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} stroke="transparent" />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(val, name) => [`${val} Stores`, name]}
-                    contentStyle={{
-                      backgroundColor: '#0f172a',
-                      borderRadius: '0.75rem',
-                      border: '1px solid #334155',
-                      fontSize: '12px',
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-xl font-black text-slate-900 dark:text-white">
-                  {totalPaidStores}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRateDraft({
+                      standard: String(planRates.standard),
+                      enterprise: String(planRates.enterprise),
+                      mrrAdjustment: String(mrrAdjustment),
+                    });
+                    setIsEditingRates((v) => !v);
+                  }}
+                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 inline-flex items-center gap-1 transition"
+                  title="Edit Supermart Monthly Rates & MRR Run Rate"
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span>{isEditingRates ? 'Cancel' : 'Edit Rates'}</span>
+                </button>
+                <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
+                  {storeCounts.total} Total
                 </span>
-                <span className="text-[10px] uppercase font-bold text-slate-400">Stores</span>
               </div>
             </div>
 
-            {/* Clean Legend Breakdown */}
-            <div className="space-y-2 mt-2">
-              {tierChartData.map((tier) => (
-                <div
-                  key={tier.name}
-                  className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 text-xs"
-                >
-                  <div className="flex items-center space-x-2">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: tier.color }}
+            {isEditingRates && (
+              <form
+                onSubmit={handleSaveRates}
+                className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-emerald-300 dark:border-emerald-800/70 space-y-2.5"
+              >
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                      Standard Plan (Rs/mo)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={rateDraft.standard}
+                      onChange={(e) => setRateDraft((prev) => ({ ...prev, standard: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{tier.name}</span>
-                    <span className="text-[10px] text-slate-400">({tier.price})</span>
                   </div>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white">
-                    {tier.value} stores
-                  </span>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                      Premium Plan (Rs/mo)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={rateDraft.enterprise}
+                      onChange={(e) => setRateDraft((prev) => ({ ...prev, enterprise: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
+                  </div>
                 </div>
-              ))}
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                    Manual MRR Adjustment (+/- Rs.)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={rateDraft.mrrAdjustment}
+                      onChange={(e) => setRateDraft((prev) => ({ ...prev, mrrAdjustment: e.target.value }))}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingRates}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1 shadow-xs transition active:scale-95"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Save</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            {/* 1. Simple Stacked Bar: Paid vs Trial vs Expired */}
+            {(() => {
+              const total = Math.max(1, storeCounts.total);
+              const paidPct = Math.round((storeCounts.activePaid / total) * 100);
+              const trialPct = Math.round((storeCounts.trial / total) * 100);
+              const expPct = Math.max(0, 100 - paidPct - trialPct);
+              return (
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <span>Store Health Ratio</span>
+                    <span className="text-emerald-600 dark:text-emerald-400">{paidPct}% Paid</span>
+                  </div>
+                  <div className="h-3.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden flex">
+                    {storeCounts.activePaid > 0 && (
+                      <div
+                        style={{ width: `${paidPct}%` }}
+                        className="bg-emerald-500 h-full transition-all"
+                        title={`Paid: ${storeCounts.activePaid}`}
+                      />
+                    )}
+                    {storeCounts.trial > 0 && (
+                      <div
+                        style={{ width: `${trialPct}%` }}
+                        className="bg-amber-400 h-full transition-all"
+                        title={`Trial: ${storeCounts.trial}`}
+                      />
+                    )}
+                    {storeCounts.expired > 0 && (
+                      <div
+                        style={{ width: `${expPct}%` }}
+                        className="bg-rose-500 h-full transition-all"
+                        title={`Expired: ${storeCounts.expired}`}
+                      />
+                    )}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                    <div className="px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold text-center">
+                      {storeCounts.activePaid} Paid
+                    </div>
+                    <div className="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 font-bold text-center">
+                      {storeCounts.trial} Trial
+                    </div>
+                    <div className="px-2 py-1 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-300 font-bold text-center">
+                      {storeCounts.expired} Expired
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* 2. Clear Horizontal Bars: Free Trial vs 2 Paid Plans */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span>Free Trial &amp; 2 Paid Plans</span>
+                <span className="text-emerald-600 dark:text-emerald-400">
+                  {storeCounts.trial} Trial · {storeCounts.activePaid} Paid
+                </span>
+              </div>
+              {tierChartData.map((tier) => {
+                const denom = Math.max(1, storeCounts.activePaid + storeCounts.trial);
+                const pct = Math.min(100, Math.round((tier.value / denom) * 100));
+                return (
+                  <div
+                    key={tier.name}
+                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center space-x-2 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                          style={{ backgroundColor: tier.color }}
+                        />
+                        <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                          {tier.name}
+                        </span>
+                      </div>
+                      <span className="font-mono font-black text-slate-900 dark:text-white flex-shrink-0">
+                        {tier.value} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-150"
+                        style={{ width: `${pct}%`, backgroundColor: tier.color }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                      <span>{tier.price}</span>
+                      <span>
+                        {tier.value === 1 ? '1 active store' : `${tier.value} active stores`}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Pakistani Rupees (PKR) pricing</span>
+            <span>Single Module Pricing (PKR)</span>
             <button
               onClick={() => onNavigateTab('plans')}
-              className="text-xs text-brand-600 dark:text-brand-400 font-bold hover:underline inline-flex items-center space-x-0.5"
+              className="text-xs text-emerald-600 dark:text-emerald-400 font-bold hover:underline inline-flex items-center space-x-0.5"
             >
               <span>Manage Plans</span>
               <ArrowRight className="w-3 h-3" />
@@ -1210,213 +1565,320 @@ const SuperAdminDashboard = ({
       </div>
 
       {/* ------------------------------------------------------------- */}
-      {/* SECTION 3: STRUCTURED RECENT TENANT ACTIVITY & ONBOARDING FEED */}
+      {/* SECTION 3: STORES OVERVIEW (TODAY / WEEKLY / MONTHLY / YEARLY) */}
       {/* ------------------------------------------------------------- */}
       <motion.div
         variants={itemVariants}
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs dark:shadow-xl dark:shadow-black/40 min-w-0"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs dark:shadow-xl dark:shadow-black/40 min-w-0 space-y-5"
       >
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex-shrink-0">
-              <Sparkles className="w-5 h-5" />
+            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex-shrink-0">
+              <Store className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center space-x-2">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
-                  Recent Tenant Activity & Onboarding
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-black text-slate-900 dark:text-white tracking-tight">
+                  Stores Overview ({periodMeta.label})
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                  {filteredActivities.length} {periodMeta.label} Events
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                  {timeframeStoresSummary.visibleStores.length} of {timeframeStoresSummary.totalStores} Supermarts
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                حالیہ اسٹور رجسٹریشن، سبسکرپشن ادائیگیاں اور پلان اپ گریڈز ({periodMeta.label})
+                سپر مارکیٹ اسٹورز کی تعداد اور اسٹیٹس ({periodMeta.label}) — Strictly Stores &amp; Subscriptions
               </p>
             </div>
           </div>
 
-          {/* Search & Event Type Filters */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] sm:min-w-[240px]">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search store, model, or TID..."
-                value={activitySearchQuery}
-                onChange={(e) => setActivitySearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-
-            {/* Quick Type Filter Pills */}
-            <div className="flex items-center space-x-1 p-1 bg-slate-100 dark:bg-slate-950/80 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
-              {[
-                { id: 'ALL', label: 'All' },
-                { id: 'TRIAL', label: 'Trials' },
-                { id: 'PAYMENT', label: 'Payments' },
-                { id: 'UPGRADE', label: 'Upgrades' },
-              ].map((f) => (
+          {/* Today / Weekly / Monthly / Yearly Timeframe Tabs */}
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950/80 rounded-xl border border-slate-200 dark:border-slate-800 self-start lg:self-auto">
+            {TIMEFRAME_TABS.map((tf) => {
+              const isSelected = activeTimeframe === tf.id;
+              const addedCount = storeGrowthBreakdown[tf.id] ?? 0;
+              return (
                 <button
-                  key={f.id}
+                  key={tf.id}
                   type="button"
-                  onClick={() => setActivityTypeFilter(f.id)}
-                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition ${
-                    activityTypeFilter === f.id
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  onClick={() => handleTimeframeChange(tf.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                    isSelected
+                      ? 'bg-emerald-600 text-white shadow-xs font-black'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
                   }`}
                 >
-                  {f.label}
+                  <span>{tf.label}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-black ${
+                      isSelected
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {addedCount}
+                  </span>
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* Data List / Table */}
-        {filteredActivities.length === 0 ? (
-          <div className="py-12 text-center rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 p-6">
-            <ShieldCheck className="w-10 h-10 text-emerald-500 dark:text-emerald-400 mx-auto mb-2.5 opacity-90" />
-            <h4 className="text-sm font-bold text-slate-900 dark:text-white mb-1">
-              No store activity recorded for this timeframe ({periodMeta.label})
-            </h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto mb-4">
-              When merchants register, start a 14-day zero-card trial, upgrade their subscription, or verify a payment slip, they will appear here in real time.
-            </p>
-            <div className="flex items-center justify-center space-x-2">
-              <button
-                type="button"
-                onClick={() => handleTimeframeChange('weekly')}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition"
-              >
-                View This Week
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTimeframeChange('monthly')}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500 transition"
-              >
-                View This Month
-              </button>
+        {/* Plan-by-Plan Stores Summary Pills (Total, Added, Standard, Premium, 14-Day Trials, Expiring) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
+            <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              Total Supermarts
             </div>
+            <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1">
+              {timeframeStoresSummary.totalStores} Stores
+            </div>
+            <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+              All registered marts
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-sky-50/60 dark:bg-sky-950/20 border border-sky-200/80 dark:border-sky-800/50">
+            <div className="text-[10px] font-bold text-sky-700 dark:text-sky-300 uppercase tracking-wider">
+              Added ({periodMeta.label})
+            </div>
+            <div className="text-lg sm:text-xl font-black text-sky-700 dark:text-sky-300 mt-1">
+              {timeframeStoresSummary.addedInPeriodCount} Stores
+            </div>
+            <div className="text-[10px] text-sky-700/80 dark:text-sky-400/80 mt-0.5">
+              {periodMeta.label} signups
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setStoreViewFilter(storeViewFilter === 'STANDARD' ? 'ALL' : 'STANDARD')}
+            className={`text-left p-3 rounded-xl border transition ${
+              storeViewFilter === 'STANDARD'
+                ? 'bg-emerald-100/90 dark:bg-emerald-950/50 border-emerald-500 ring-1 ring-emerald-500/40'
+                : 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-400'
+            }`}
+          >
+            <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">
+              Standard Plan
+            </div>
+            <div className="text-lg sm:text-xl font-black text-emerald-700 dark:text-emerald-300 mt-1">
+              {timeframeStoresSummary.standardCount} Stores
+            </div>
+            <div className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">
+              Rs. {Number(planRates.standard || 3200).toLocaleString('en-PK')}/mo active
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStoreViewFilter(storeViewFilter === 'PREMIUM' ? 'ALL' : 'PREMIUM')}
+            className={`text-left p-3 rounded-xl border transition ${
+              storeViewFilter === 'PREMIUM'
+                ? 'bg-indigo-100/90 dark:bg-indigo-950/50 border-indigo-500 ring-1 ring-indigo-500/40'
+                : 'bg-indigo-50/60 dark:bg-indigo-950/20 border-indigo-200/80 dark:border-indigo-800/50 hover:border-indigo-400'
+            }`}
+          >
+            <div className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 uppercase tracking-wider">
+              Premium Plan
+            </div>
+            <div className="text-lg sm:text-xl font-black text-indigo-700 dark:text-indigo-300 mt-1">
+              {timeframeStoresSummary.premiumCount} Stores
+            </div>
+            <div className="text-[10px] text-indigo-700/80 dark:text-indigo-400/80 mt-0.5">
+              Rs. {Number(planRates.enterprise || 5800).toLocaleString('en-PK')}/mo active
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStoreViewFilter(storeViewFilter === 'TRIAL' ? 'ALL' : 'TRIAL')}
+            className={`text-left p-3 rounded-xl border transition ${
+              storeViewFilter === 'TRIAL'
+                ? 'bg-amber-100/90 dark:bg-amber-950/50 border-amber-500 ring-1 ring-amber-500/40'
+                : 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-800/50 hover:border-amber-400'
+            }`}
+          >
+            <div className="text-[10px] font-bold text-amber-700 dark:text-amber-300 uppercase tracking-wider">
+              14-Day Free Trials
+            </div>
+            <div className="text-lg sm:text-xl font-black text-amber-700 dark:text-amber-300 mt-1">
+              {timeframeStoresSummary.trialCount} Stores
+            </div>
+            <div className="text-[10px] text-amber-700/80 dark:text-amber-400/80 mt-0.5">
+              All Standard + Premium unlocked
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStoreViewFilter(storeViewFilter === 'EXPIRING' ? 'ALL' : 'EXPIRING')}
+            className={`text-left p-3 rounded-xl border transition ${
+              storeViewFilter === 'EXPIRING'
+                ? 'bg-rose-100/90 dark:bg-rose-950/50 border-rose-500 ring-1 ring-rose-500/40'
+                : 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200/80 dark:border-rose-800/50 hover:border-rose-400'
+            }`}
+          >
+            <div className="text-[10px] font-bold text-rose-700 dark:text-rose-300 uppercase tracking-wider">
+              Expiring / Off
+            </div>
+            <div className="text-lg sm:text-xl font-black text-rose-700 dark:text-rose-300 mt-1">
+              {timeframeStoresSummary.expiringCount} Soon · {timeframeStoresSummary.inactiveCount} Off
+            </div>
+            <div className="text-[10px] text-rose-700/80 dark:text-rose-400/80 mt-0.5">
+              Needs renewal
+            </div>
+          </button>
+        </div>
+
+        {/* Search & Store View Filter Controls */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative w-full sm:w-80">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Instant search store, owner, city, phone..."
+              value={storeSearchQuery}
+              onChange={(e) => setStoreSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            {storeSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setStoreSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950/80 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
+            {[
+              { id: 'ALL', label: 'All Stores' },
+              { id: 'NEW', label: `Added ${periodMeta.label}` },
+              { id: 'STANDARD', label: `Standard (${timeframeStoresSummary.standardCount})` },
+              { id: 'PREMIUM', label: `Premium (${timeframeStoresSummary.premiumCount})` },
+              { id: 'TRIAL', label: `14-Day Trials (${timeframeStoresSummary.trialCount})` },
+              { id: 'EXPIRING', label: 'Expiring' },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setStoreViewFilter(f.id)}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition ${
+                  storeViewFilter === f.id
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Stores Directory Snapshot Table (Strictly Stores) */}
+        {timeframeStoresSummary.visibleStores.length === 0 ? (
+          <div className="py-10 text-center rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 p-6">
+            <Building2 className="w-9 h-9 text-slate-400 mx-auto mb-2 opacity-70" />
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white mb-1">
+              {timeframeStoresSummary.totalStores === 0
+                ? 'No Supermart stores registered yet'
+                : `No stores match the "${storeViewFilter}" / "${periodMeta.label}" filter`}
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-3">
+              Switch between Today, Weekly, Monthly, or Yearly tabs or reset filters to view all registered Supermart &amp; Cash &amp; Carry stores.
+            </p>
+            {(storeSearchQuery || storeViewFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStoreSearchQuery('');
+                  setStoreViewFilter('ALL');
+                }}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition"
+              >
+                Show All {timeframeStoresSummary.totalStores} Stores
+              </button>
+            )}
           </div>
         ) : (
           <>
-            {/* Desktop Scannable Data Table (hidden on small mobile screens) */}
             <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase text-[10px] tracking-wider font-extrabold">
-                    <th className="py-3 px-4">Date & Time</th>
-                    <th className="py-3 px-4">Store Name & Business Model</th>
-                    <th className="py-3 px-4">Event Type & Plan</th>
-                    <th className="py-3 px-4">Revenue / Amount</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Quick Action</th>
+                    <th className="py-3 px-4">Store &amp; City</th>
+                    <th className="py-3 px-4">Owner &amp; Contact</th>
+                    <th className="py-3 px-4">Plan Tier</th>
+                    <th className="py-3 px-4">Registered ({periodMeta.label})</th>
+                    <th className="py-3 px-4">Status &amp; Expiry</th>
+                    <th className="py-3 px-4 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80 bg-white dark:bg-slate-900">
-                  {filteredActivities.map((act) => (
+                  {timeframeStoresSummary.visibleStores.slice(0, 8).map((s) => (
                     <tr
-                      key={act._id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-850/60 transition group"
+                      key={s._id}
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-850/60 transition"
                     >
-                      {/* 1. Date & Time */}
-                      <td className="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        <div className="flex items-center space-x-1.5">
-                          <Clock className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                          <span className="font-semibold">{act.formattedTime}</span>
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                          <span>{s.name}</span>
+                          {s._isAddedInPeriod && (
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                              New ({periodMeta.label})
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                          {s.city || 'Pakistan'} · {s.counters || s.maxUsers || 2} Counters
                         </div>
                       </td>
-
-                      {/* 2. Store Name & Business Model */}
-                      <td className="py-3.5 px-4 min-w-[200px]">
-                        <div className="flex items-center space-x-2">
-                          <span className="font-bold text-slate-900 dark:text-white">
-                            {act.storeName}
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider border flex items-center gap-1 ${
-                              act.businessTypeBadgeBg ||
-                              'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            <span>{act.businessTypeIcon}</span>
-                            <span>{act.businessTypeLabel || act.businessType}</span>
-                          </span>
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-800 dark:text-slate-200">
+                          {s.ownerName || 'Store Owner'}
                         </div>
-                        {act.notes && (
-                          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 truncate max-w-xs">
-                            {act.notes}
-                          </p>
-                        )}
-                      </td>
-
-                      {/* 3. Event Type & Plan */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="flex flex-col">
-                          <span
-                            className={`font-black text-xs inline-flex items-center gap-1 ${
-                              act.eventType === 'New Trial'
-                                ? 'text-sky-600 dark:text-sky-400'
-                                : act.eventType === 'Payment Approved'
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : act.eventType === 'Plan Upgraded'
-                                ? 'text-purple-600 dark:text-purple-400'
-                                : 'text-slate-900 dark:text-white'
-                            }`}
-                          >
-                            <span>{act.eventType}</span>
-                          </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {act.planName}
-                          </span>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                          {s.phone || s.ownerPhone || s.ownerEmail}
                         </div>
                       </td>
-
-                      {/* 4. Revenue / Amount */}
-                      <td className="py-3.5 px-4 font-mono whitespace-nowrap">
+                      <td className="py-3 px-4 whitespace-nowrap">
                         <span
-                          className={`font-extrabold ${
-                            act.amount > 0
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-slate-400'
+                          className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border ${
+                            s._isTrial
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                              : s._planLabel.includes('Premium') || s._planLabel.includes('Enterprise')
+                              ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
+                              : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                           }`}
                         >
-                          {act.amountFormatted}
+                          {s._planLabel}
                         </span>
                       </td>
-
-                      {/* 5. Status Badge */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {s._createdValid ? formatActivityTime(s._createdValid) : 'Registered'}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border inline-flex items-center gap-1 ${
-                            act.status === 'Approved'
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                              : act.status === 'Trial'
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border inline-flex items-center gap-1 ${
+                            s._isExpired
+                              ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                              : s._isTrial
                               ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
-                              : act.status === 'Pending'
-                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
-                              : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                              : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                           }`}
                         >
-                          <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                          <span>{act.status}</span>
+                          <span>{s._statusLabel}</span>
+                          {s._daysLeft !== null && !s._isExpired && (
+                            <span className="opacity-80">({s._daysLeft}d)</span>
+                          )}
                         </span>
                       </td>
-
-                      {/* 6. Quick Action Button */}
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => {
-                            if (act.eventType.includes('Payment')) {
-                              onNavigateTab('payments');
-                            } else {
-                              onNavigateTab('tenants');
-                            }
-                          }}
+                          onClick={() => onNavigateTab('tenants')}
                           className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition inline-flex items-center space-x-1"
                         >
                           <span>Manage</span>
@@ -1429,78 +1891,60 @@ const SuperAdminDashboard = ({
               </table>
             </div>
 
-            {/* Mobile Responsive Cards (< 768px) */}
-            <div className="md:hidden space-y-3">
-              {filteredActivities.map((act) => (
+            {/* Mobile Cards (< md) */}
+            <div className="md:hidden space-y-2.5">
+              {timeframeStoresSummary.visibleStores.slice(0, 6).map((s) => (
                 <div
-                  key={act._id}
-                  className="p-3.5 bg-slate-50/60 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl space-y-2.5"
+                  key={s._id}
+                  className="p-3.5 bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2"
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      <span>{act.formattedTime}</span>
-                    </span>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 dark:text-white text-xs truncate">
+                        {s.name}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        {s.ownerName || 'Store Owner'} · {s.city || 'Pakistan'}
+                      </div>
+                    </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
-                        act.status === 'Approved'
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                          : act.status === 'Trial'
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border flex-shrink-0 ${
+                        s._isExpired
+                          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                          : s._isTrial
                           ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
-                          : act.status === 'Pending'
-                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
-                          : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                       }`}
                     >
-                      {act.status}
+                      {s._statusLabel}
                     </span>
                   </div>
-
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <span className="font-bold text-slate-900 dark:text-white text-xs">
-                        {act.storeName}
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider border flex items-center gap-1 ${
-                          act.businessTypeBadgeBg ||
-                          'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                        }`}
-                      >
-                        <span>{act.businessTypeIcon}</span>
-                        <span>{act.businessTypeLabel || act.businessType}</span>
-                      </span>
-                    </div>
-                    <div className="flex items-center space-x-2 text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                      <span className="font-bold text-slate-700 dark:text-slate-200">
-                        {act.eventType}
-                      </span>
-                      <span>•</span>
-                      <span>{act.planName}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800/80 text-xs font-mono">
-                    <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
-                      {act.amountFormatted}
-                    </span>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800 text-[11px]">
+                    <span className="font-bold text-slate-700 dark:text-slate-300">{s._planLabel}</span>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (act.eventType.includes('Payment')) {
-                          onNavigateTab('payments');
-                        } else {
-                          onNavigateTab('tenants');
-                        }
-                      }}
-                      className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                      onClick={() => onNavigateTab('tenants')}
+                      className="text-emerald-600 dark:text-emerald-400 font-bold"
                     >
-                      View Details
+                      Open Store →
                     </button>
                   </div>
                 </div>
               ))}
             </div>
+
+            {timeframeStoresSummary.visibleStores.length > 8 && (
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('tenants')}
+                  className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                >
+                  <span>View all {timeframeStoresSummary.visibleStores.length} stores in Directory</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
           </>
         )}
       </motion.div>
@@ -1569,7 +2013,7 @@ const SuperAdminDashboard = ({
                               : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700'
                           }`}
                         >
-                          {p.planTier || 'Standard'}
+                          {p.plan || p.planTier || p.requestedPlan || 'Standard'}
                         </span>
                       </div>
                       <div className="flex items-center space-x-3 text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
@@ -1579,7 +2023,7 @@ const SuperAdminDashboard = ({
                         <span>•</span>
                         <span className="capitalize">{p.paymentMethod || 'IBFT'}</span>
                         <span>•</span>
-                        <span>TID: {p.transactionReference || 'N/A'}</span>
+                        <span>TID: {p.transactionId || p.transactionReference || 'N/A'}</span>
                       </div>
                     </div>
 

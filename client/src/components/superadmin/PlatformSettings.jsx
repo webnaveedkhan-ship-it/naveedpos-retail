@@ -247,7 +247,7 @@ const PlatformSettings = () => {
                 Allow Built-In Demo Accounts
               </span>
               <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Allow signing into vertical demo stores (<span className="font-mono">admin@naveedpos.com</span>, etc.). Turn off to lock demos.
+                Allow signing into the Supermart demo store (<span className="font-mono">admin@naveedpos.com</span>). Turn off to lock demo access.
               </span>
             </div>
             <input
@@ -269,7 +269,7 @@ const PlatformSettings = () => {
               rows={3}
               value={settings.allowedLoginEmails || ''}
               onChange={(e) => handleChange('allowedLoginEmails', e.target.value)}
-              placeholder="e.g. owner@almadina.pk, cashier@khanfootwear.com"
+              placeholder="e.g. owner@almadinamart.pk, cashier@almadinamart.pk"
               className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-500"
             />
           </div>

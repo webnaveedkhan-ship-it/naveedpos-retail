@@ -6,6 +6,14 @@ const { getPlanLimits } = require('../config/plans');
 
 const isMemoryMode = () => Boolean(global.useMemoryStore || !mongoose.connection || mongoose.connection.readyState !== 1);
 
+const normalizePhoneDigits = (rawPhone = '') => {
+  let digits = String(rawPhone || '').replace(/\D/g, '');
+  if (digits.startsWith('0092')) digits = '0' + digits.slice(4);
+  else if (digits.startsWith('92') && digits.length >= 12) digits = '0' + digits.slice(2);
+  else if (digits.length === 10 && digits.startsWith('3')) digits = '0' + digits;
+  return digits;
+};
+
 // @desc    Get all khata customers for tenant
 // @route   GET /api/khata/customers
 // @access  Private (Store Admin, Cashier)
@@ -127,13 +135,18 @@ const createCustomer = async (req, res, next) => {
     }
 
     if (isMemoryMode()) {
+      const targetDigits = normalizePhoneDigits(phone);
       const existing = memoryStore.khatas.find(
-        (k) => k.tenantId === tenantId && k.phone === phone.trim()
+        (k) =>
+          k.tenantId === tenantId &&
+          (k.phone === phone.trim() ||
+            (targetDigits && normalizePhoneDigits(k.phone) === targetDigits))
       );
       if (existing) {
-        return res.status(400).json({
+        return res.status(409).json({
           success: false,
-          message: `A customer with mobile number "${phone}" already exists in this store.`,
+          code: 'DUPLICATE_PHONE',
+          message: `Phone number "${phone}" is already registered to "${existing.name}". Each Khata account must have a unique mobile number.`,
         });
       }
 
@@ -175,11 +188,18 @@ const createCustomer = async (req, res, next) => {
       });
     }
 
-    const existing = await CustomerKhata.findOne({ tenantId, phone: phone.trim() });
+    const targetDigits = normalizePhoneDigits(phone);
+    const existingList = await CustomerKhata.find({ tenantId }).select('name phone').lean();
+    const existing = existingList.find(
+      (k) =>
+        (k.phone || '').trim() === phone.trim() ||
+        (targetDigits && normalizePhoneDigits(k.phone) === targetDigits)
+    );
     if (existing) {
-      return res.status(400).json({
+      return res.status(409).json({
         success: false,
-        message: `A customer with mobile number "${phone}" already exists in this store.`,
+        code: 'DUPLICATE_PHONE',
+        message: `Phone number "${phone}" is already registered to "${existing.name}". Each Khata account must have a unique mobile number.`,
       });
     }
 
@@ -631,10 +651,47 @@ const getKhataMetrics = async (req, res, next) => {
   }
 };
 
+// @desc    Delete a Khata customer account
+// @route   DELETE /api/khata/customers/:id
+// @access  Private (Store Admin, Cashier)
+const deleteCustomer = async (req, res, next) => {
+  try {
+    const tenantId = req.user.tenantId;
+    const { id } = req.params;
+
+    if (isMemoryMode()) {
+      const idx = (memoryStore.khatas || []).findIndex(
+        (k) => String(k._id) === String(id) && String(k.tenantId) === String(tenantId)
+      );
+      if (idx === -1) {
+        return res.status(404).json({ success: false, message: 'Khata customer not found' });
+      }
+      memoryStore.khatas.splice(idx, 1);
+      return res.status(200).json({
+        success: true,
+        message: 'Khata customer account deleted successfully.',
+      });
+    }
+
+    const deleted = await CustomerKhata.findOneAndDelete({ _id: id, tenantId });
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Khata customer not found' });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Khata account for "${deleted.name}" deleted successfully.`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getCustomers,
   getCustomerById,
   createCustomer,
+  deleteCustomer,
   recordKhataPayment,
   recordUdharGiven,
   getKhataMetrics,

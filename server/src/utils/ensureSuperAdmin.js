@@ -62,7 +62,12 @@ async function ensureSuperAdmin() {
       // Demote any other user with SUPER_ADMIN role in memoryStore
       memoryStore.users.forEach((u) => {
         const uEmail = (u.email || '').toLowerCase();
-        if (uEmail !== MASTER_EMAIL && uEmail !== 'naveed@naveedpos.com') {
+        if (
+          uEmail !== MASTER_EMAIL &&
+          uEmail !== 'web.naveedkhan@gmail.com' &&
+          uEmail !== 'web.naveedkha@gmail.com' &&
+          uEmail !== 'naveed@naveedpos.com'
+        ) {
           if (u.role === 'SUPER_ADMIN' || u.role === 'SUPERADMIN') {
             u.role = 'STORE_OWNER';
           }
@@ -74,7 +79,9 @@ async function ensureSuperAdmin() {
     if (isMongoConnected) {
       // Find existing master account by exclusive email
       let mongoSuper = await User.findOne({
-        email: { $in: [MASTER_EMAIL, 'web.naveedkhan@gmail.com', 'naveed@naveedpos.com'] },
+        email: {
+          $in: [MASTER_EMAIL, 'web.naveedkhan@gmail.com', 'web.naveedkha@gmail.com', 'naveed@naveedpos.com'],
+        },
       }).select('+password');
 
       const hashedPassword = await bcrypt.hash(MASTER_PASSWORD, 10);
@@ -125,7 +132,9 @@ async function ensureSuperAdmin() {
       // Demote any other user in MongoDB holding SUPER_ADMIN to STORE_OWNER
       const demoted = await User.updateMany(
         {
-          email: { $nin: [MASTER_EMAIL, 'web.naveedkhan@gmail.com', 'naveed@naveedpos.com'] },
+          email: {
+            $nin: [MASTER_EMAIL, 'web.naveedkhan@gmail.com', 'web.naveedkha@gmail.com', 'naveed@naveedpos.com'],
+          },
           role: { $in: ['SUPER_ADMIN', 'SUPERADMIN'] },
         },
         { $set: { role: 'STORE_OWNER' } }

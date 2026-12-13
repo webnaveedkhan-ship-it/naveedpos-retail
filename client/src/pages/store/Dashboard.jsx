@@ -760,22 +760,8 @@ export default function Dashboard() {
   const { addToCart } = useCart();
   const navigate = useNavigate();
 
-  // 1. Strict Active Business Model Lock
-  // Read strictly from authenticated user / tenant state (Never allow cross-model switching inside a store)
-  const activeModule = useMemo(() => {
-    const raw = (
-      user?.tenant?.businessType ||
-      user?.businessType ||
-      businessType ||
-      localStorage.getItem('naveedpos_business_type') ||
-      'SUPERMARKET'
-    ).toUpperCase();
-
-    if (raw === 'GENERAL_STORE' || raw === 'KIRYANA' || raw === 'SUPERMART' || raw === 'GROCERY') {
-      return 'SUPERMARKET';
-    }
-    return MODULE_CONFIGS[raw] ? raw : 'SUPERMARKET';
-  }, [user, businessType]);
+  // 1. Strict Active Business Model Lock — Exclusively Supermart & Cash & Carry
+  const activeModule = 'SUPERMARKET';
 
   const currentConfig = MODULE_CONFIGS[activeModule] || MODULE_CONFIGS.SUPERMARKET;
 
@@ -1003,19 +989,25 @@ export default function Dashboard() {
         }
         setTopSellingProducts(calculatedTopSelling);
 
-        // Filter products for active module if returned from backend
+        // Load all tenant products cleanly under Supermart & Cash & Carry
+        let hasBackendProducts = false;
         if (productsRes.status === 'fulfilled' && productsRes.value?.data?.products?.length > 0) {
-          const allProds = productsRes.value.data.products;
-          const filtered = allProds.filter(
-            (p) =>
-              p.businessType === activeModule ||
-              (activeModule === 'SUPERMARKET' && p.businessType === 'GENERAL_STORE')
-          );
+          const filtered = productsRes.value.data.products;
           if (filtered.length > 0) {
+            hasBackendProducts = true;
             setArticles(filtered);
-            setSelectedArticleId(filtered[0]?._id);
+            setSelectedArticleId((prev) =>
+              prev && filtered.some((item) => item._id === prev) ? prev : filtered[0]?._id
+            );
           }
         }
+
+        // Load persisted restock overrides (prevents offline/demo items from reverting on 20s poll)
+        let restockOverrides = {};
+        try {
+          const rawOverrides = localStorage.getItem('naveedpos_restock_overrides');
+          if (rawOverrides) restockOverrides = JSON.parse(rawOverrides) || {};
+        } catch {}
 
         // Compile low stock items for active module
         let rawLowStock = [];
@@ -1026,25 +1018,43 @@ export default function Dashboard() {
           else if (Array.isArray(val)) rawLowStock = val;
         }
 
-        // Merge with local module articles for guaranteed immediate resilience
-        const combinedLowStock = [...rawLowStock];
-        const knownStockIds = new Set(combinedLowStock.map((p) => p._id || p.sku || p.title));
+        // Apply any client-side restock overrides and filter out items now above threshold
+        const combinedLowStock = [];
+        const knownStockIds = new Set();
 
-        currentConfig.articles.forEach((art) => {
-          const stock = Number(art.stockQuantity ?? art.stock ?? 0);
-          const threshold = Number(art.lowStockAlert ?? art.lowStockThreshold ?? 5);
+        const pushIfLowStock = (item) => {
+          const key = item._id || item.sku || item.title;
+          if (!key || knownStockIds.has(key)) return;
+          const override = restockOverrides[key];
+          const merged = override
+            ? {
+                ...item,
+                stockQuantity: override.stockQuantity ?? item.stockQuantity,
+                variants: override.variants ?? item.variants,
+              }
+            : item;
+          const stock = Number(merged.stockQuantity ?? merged.stock ?? 0);
+          const threshold = Number(merged.lowStockAlert ?? merged.lowStockThreshold ?? 5);
           const hasLowVariant =
-            Array.isArray(art.variants) &&
-            art.variants.some((v) => Number(v.stockQuantity ?? 0) <= 3);
+            Array.isArray(merged.variants) &&
+            merged.variants.some((v) => Number(v.stockQuantity ?? 0) <= 3);
+          if (stock <= threshold || hasLowVariant) {
+            combinedLowStock.push(merged);
+            knownStockIds.add(key);
+          }
+        };
 
-          if ((stock <= threshold || hasLowVariant) && !knownStockIds.has(art._id || art.sku || art.title)) {
-            combinedLowStock.push({
+        rawLowStock.forEach(pushIfLowStock);
+
+        // Only merge static demo fallback articles when this store has zero backend products yet
+        if (!hasBackendProducts) {
+          currentConfig.articles.forEach((art) => {
+            pushIfLowStock({
               ...art,
               businessType: activeModule,
             });
-            knownStockIds.add(art._id || art.sku || art.title);
-          }
-        });
+          });
+        }
 
         setLowStockProducts(combinedLowStock);
 
@@ -1093,6 +1103,8 @@ export default function Dashboard() {
           let nextKhata = prev.khataBalance;
           if (ord.paymentMethod === 'KHATA') {
             nextKhata += ordTotal;
+          } else if (ord.paymentMethod === 'SPLIT') {
+            nextKhata += Number(ord.paymentDetails?.khataAmount || 0);
           }
           return {
             ...prev,
@@ -1222,25 +1234,42 @@ export default function Dashboard() {
     fetchDashboardData(false);
   };
 
-  // Quick Restock Success Handler (Updates low stock state, articles state, and dispatches global event)
+  // Quick Restock Success Handler (Updates low stock state, articles state, and persists restock across refreshes)
   const handleRestockSuccess = (updatedProduct, quantityAdded) => {
     if (!updatedProduct) return;
-    const prodId = updatedProduct._id || updatedProduct.sku;
+    const prodId = updatedProduct._id || updatedProduct.sku || updatedProduct.title;
+    const nextStock = Number(updatedProduct.stockQuantity ?? updatedProduct.stock ?? 0);
+    const threshold = Number(updatedProduct.lowStockAlert ?? updatedProduct.lowStockThreshold ?? 5);
+    const hasLowVariant =
+      Array.isArray(updatedProduct.variants) &&
+      updatedProduct.variants.some((v) => Number(v.stockQuantity ?? 0) <= 3);
+
+    try {
+      const raw = localStorage.getItem('naveedpos_restock_overrides');
+      const overrides = raw ? JSON.parse(raw) : {};
+      overrides[prodId] = {
+        stockQuantity: nextStock,
+        variants: updatedProduct.variants,
+        updatedAt: Date.now(),
+      };
+      localStorage.setItem('naveedpos_restock_overrides', JSON.stringify(overrides));
+    } catch {}
 
     setLowStockProducts((prev) => {
-      const nextStock = Number(updatedProduct.stockQuantity ?? updatedProduct.stock ?? 0);
-      const threshold = Number(updatedProduct.lowStockAlert ?? updatedProduct.lowStockThreshold ?? 5);
-
-      if (nextStock > threshold) {
-        return prev.filter((p) => (p._id || p.sku) !== prodId);
+      if (nextStock > threshold && !hasLowVariant) {
+        return prev.filter((p) => (p._id || p.sku || p.title) !== prodId);
       }
-      return prev.map((p) => ((p._id || p.sku) === prodId ? { ...p, ...updatedProduct } : p));
+      return prev.map((p) => ((p._id || p.sku || p.title) === prodId ? { ...p, ...updatedProduct } : p));
     });
 
     setArticles((prev) =>
       prev.map((a) =>
-        (a._id || a.sku) === prodId
-          ? { ...a, stockQuantity: Number(a.stockQuantity || 0) + quantityAdded }
+        (a._id || a.sku || a.title) === prodId
+          ? {
+              ...a,
+              stockQuantity: nextStock || Number(a.stockQuantity || 0) + quantityAdded,
+              variants: updatedProduct.variants || a.variants,
+            }
           : a
       )
     );
@@ -1249,7 +1278,7 @@ export default function Dashboard() {
       new CustomEvent('inventory-updated', { detail: { product: updatedProduct, quantityAdded } })
     );
 
-    showToast(`✅ Successfully restocked +${quantityAdded} units for ${updatedProduct.title || 'Product'}.`);
+    showToast(`✅ Restocked +${quantityAdded} units for ${updatedProduct.title || 'Product'} (Stock: ${nextStock}).`);
   };
 
   return (

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import ThemeToggle from '../components/common/ThemeToggle';
+import { HeaderInstallButtons } from '../components/common/InstallAppButton';
 import {
   Store,
   ShoppingCart,
@@ -42,17 +43,17 @@ const LandingDashboardPage = () => {
 
   const SUPERMART_PLAN = {
     id: 'SUPERMARKET',
-    title: 'Supermart & Cash & Carry',
-    urdu: 'سپر مارکیٹ اور کیش اینڈ کیری',
-    price: 'Rs. 4,500',
+    title: 'Standard Plan',
+    urdu: 'اسٹینڈرڈ پلان',
+    price: 'Rs. 3,200',
     period: '/ month',
-    desc: 'Built for high-volume supermarkets, cash & carry stores, and busy multi-counter marts.',
+    desc: 'Paid Plan 1 — Complete Supermart POS, WhatsApp Digital Receipts, Barcode Scanner & Smart Khata.',
     features: [
+      'Up to 3,500 SKUs & 10,000 Khata Accounts',
       'USB & Camera Inventory Barcode Scanner',
-      'Sub-Second POS Billing & Loose KG / Gram Scales',
-      'Carton-to-Piece Auto Unboxing & Shelf Stock',
+      'Loose KG / Gram Scales & Carton Unboxing',
       '30-Day Near-Expiry Watchdog & Low-Stock Alerts',
-      '80mm Urdu Thermal Receipts & WhatsApp Slips',
+      'WhatsApp Digital Receipts & 80mm Urdu Thermal Slips',
       'Smart Customer Khata & Day-End Cash Audit',
     ],
   };
@@ -152,7 +153,8 @@ const LandingDashboardPage = () => {
           </div>
 
           {/* Right Action Buttons */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
+            <HeaderInstallButtons layout="header" />
             <ThemeToggle />
 
             {isAuthenticated ? (
@@ -249,6 +251,15 @@ const LandingDashboardPage = () => {
                 <span>🛒</span>
                 <span>Supermart &amp; Cash &amp; Carry POS</span>
               </Link>
+              <div className="pt-2">
+                <div className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Quick Install App
+                </div>
+                <HeaderInstallButtons
+                  layout="drawer"
+                  onAfterClick={() => setMobileMenuOpen(false)}
+                />
+              </div>
             </div>
 
             {!isAuthenticated && (
@@ -705,29 +716,29 @@ const LandingDashboardPage = () => {
                 <span className="text-xs text-slate-500">/ 14 days</span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                Experience the full power of NaveedPOS in your live retail or grocery store with zero commitment.
+                Includes ALL Standard Plan &amp; Premium Plan features free for 14 days in your live supermart with zero commitment.
               </p>
 
               <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs font-medium text-slate-700 dark:text-slate-300">
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                  <span>Unlimited POS Counter Billing</span>
+                  <span>ALL Standard + Premium Features Included</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                  <span>Full Customer Khata &amp; Wasooli</span>
+                  <span>Unlimited SKUs, Multi-Counter &amp; Supplier GRN</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                  <span>80mm Urdu Thermal Receipt Printing</span>
+                  <span>WhatsApp Digital Receipts &amp; 80mm Urdu Slips</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                  <span>Barcode Stock &amp; Expiry Watchdog</span>
+                  <span>Barcode Stock Scanner &amp; Expiry Watchdog</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                  <span>Instant Setup (Takes 60 seconds)</span>
+                  <span>Switch cleanly to Standard or Premium anytime</span>
                 </div>
               </div>
             </div>
@@ -754,7 +765,7 @@ const LandingDashboardPage = () => {
                       {plan.urdu}
                     </span>
                     <span className="bg-indigo-500 text-white font-black text-[10px] uppercase px-2.5 py-1 rounded-full">
-                      Supermart Edition
+                      Paid Plan 1 · Popular
                     </span>
                   </div>
                   <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
@@ -791,39 +802,44 @@ const LandingDashboardPage = () => {
             );
           })()}
 
-          {/* Card 3: Premium / Mart Plan */}
-          <div className="p-5 sm:p-8 rounded-3xl bg-white dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 shadow-md flex flex-col justify-between">
+          {/* Card 3: Paid Plan 2 — Premium Plan */}
+          <div className="p-5 sm:p-8 rounded-3xl bg-white dark:bg-slate-800/40 border-2 border-purple-500/30 shadow-xl flex flex-col justify-between">
             <div className="space-y-4">
-              <span className="text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
-                Multi-Counter Marts
-              </span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                  پریمیم پلان
+                </span>
+                <span className="bg-purple-600 text-white font-black text-[10px] uppercase px-2.5 py-1 rounded-full">
+                  Paid Plan 2 · VIP
+                </span>
+              </div>
               <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-                Enterprise Mart
+                Premium Plan
               </h3>
               <div className="flex items-baseline gap-1 text-slate-900 dark:text-white">
-                <span className="text-3xl sm:text-4xl font-black">Rs. 5,500</span>
+                <span className="text-3xl sm:text-4xl font-black">Rs. 5,800</span>
                 <span className="text-xs text-slate-500">/ month</span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                Built for busy superstores, departmental marts, and multi-staff counters.
+                Built for high-volume hypermarkets, wholesale cash &amp; carry chains, and multi-staff counters.
               </p>
 
               <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs font-medium text-slate-700 dark:text-slate-300">
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                  <span>Multi-Cashier Counters &amp; RBAC</span>
+                  <span>All Standard Plan Features + WhatsApp Digital Receipts</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                  <span>Day-End Banknote Cash Drawer Audit</span>
+                  <span>Unlimited FMCG Products &amp; Multi-Lane Counters</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                  <span>Supplier Ledger &amp; Purchase Orders</span>
+                  <span>Full Supplier Ledger &amp; Goods Received Notes (GRN)</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                  <span>Live Platform Telemetry &amp; Alerts</span>
+                  <span>Full Cloud JSON Backup &amp; Data Export</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
@@ -837,7 +853,7 @@ const LandingDashboardPage = () => {
                 to="/free-trial?industry=GENERAL_STORE"
                 className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center space-x-1.5 active:scale-95 min-h-[44px]"
               >
-                <span>Choose Enterprise</span>
+                <span>Choose Premium Plan</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>

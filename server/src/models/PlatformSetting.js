@@ -61,6 +61,12 @@ const platformSettingSchema = new mongoose.Schema(
     allowedLoginDomains: { type: String, trim: true, default: '' },
     allowDemoAccounts: { type: Boolean, default: true },
 
+    // Master Starter Supermart Product Catalog Template
+    starterCatalog: {
+      type: mongoose.Schema.Types.Mixed,
+      default: undefined,
+    },
+
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

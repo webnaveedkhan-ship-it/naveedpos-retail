@@ -30,7 +30,16 @@ import {
   Sparkles,
   TrendingUp,
   TrendingDown,
+  Trash2,
 } from 'lucide-react';
+
+const normalizePhoneDigits = (rawPhone = '') => {
+  let digits = String(rawPhone || '').replace(/\D/g, '');
+  if (digits.startsWith('0092')) digits = '0' + digits.slice(4);
+  else if (digits.startsWith('92') && digits.length >= 12) digits = '0' + digits.slice(2);
+  else if (digits.length === 10 && digits.startsWith('3')) digits = '0' + digits;
+  return digits;
+};
 
 const KhataPage = () => {
   const { user, tenantName, planLimits } = useAuth();
@@ -79,6 +88,9 @@ const KhataPage = () => {
 
   // Passbook / Statement Modal
   const [statementCustomer, setStatementCustomer] = useState(null);
+  // Delete Khata Confirmation Modal
+  const [deleteTargetCustomer, setDeleteTargetCustomer] = useState(null);
+  const [isDeletingCustomer, setIsDeletingCustomer] = useState(false);
   const tenantId = user?.tenantId || user?._id || localStorage.getItem('naveedpos_tenant_id') || 'default_store';
 
   const fetchKhataData = useCallback(async () => {
@@ -166,15 +178,18 @@ const KhataPage = () => {
     fetchKhataData();
   }, [fetchKhataData]);
 
-  // Sync / refresh Khata when back online or queue changed
+  // Sync / refresh Khata automatically on POS sales, Wasooli/Udhar updates, reconnect, or offline queue changes
   useEffect(() => {
-    const handleReconnected = () => fetchKhataData();
-    const handleQueueChanged = () => fetchKhataData();
-    window.addEventListener('online', handleReconnected);
-    window.addEventListener('offline-queue-changed', handleQueueChanged);
+    const handleLiveRefresh = () => fetchKhataData();
+    window.addEventListener('online', handleLiveRefresh);
+    window.addEventListener('offline-queue-changed', handleLiveRefresh);
+    window.addEventListener('sale-completed', handleLiveRefresh);
+    window.addEventListener('khata-updated', handleLiveRefresh);
     return () => {
-      window.removeEventListener('online', handleReconnected);
-      window.removeEventListener('offline-queue-changed', handleQueueChanged);
+      window.removeEventListener('online', handleLiveRefresh);
+      window.removeEventListener('offline-queue-changed', handleLiveRefresh);
+      window.removeEventListener('sale-completed', handleLiveRefresh);
+      window.removeEventListener('khata-updated', handleLiveRefresh);
     };
   }, [fetchKhataData]);
 
@@ -195,10 +210,32 @@ const KhataPage = () => {
   const handleCreateCustomer = async (e) => {
     e.preventDefault();
     setAddError('');
+
+    const targetDigits = normalizePhoneDigits(newCustomer.phone);
+    const duplicate = (customers || []).find(
+      (c) =>
+        (c.phone || '').trim() === newCustomer.phone.trim() ||
+        (targetDigits && normalizePhoneDigits(c.phone) === targetDigits)
+    );
+    if (duplicate) {
+      setAddError(
+        `Phone number "${newCustomer.phone.trim()}" is already registered to "${duplicate.name}". Please enter a unique phone number.`
+      );
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      await khataService.createCustomer(newCustomer);
+      const res = await khataService.createCustomer(newCustomer);
+      const created = res?.data?.customer;
+      if (created) {
+        setCustomers((prev) => {
+          const base = Array.isArray(prev) ? prev : [];
+          if (base.some((item) => item._id === created._id)) return base;
+          return [created, ...base];
+        });
+      }
       setIsAddModalOpen(false);
       setNewCustomer({
         name: '',
@@ -208,11 +245,32 @@ const KhataPage = () => {
         initialDebt: '0',
         notes: '',
       });
-      fetchKhataData();
+      await fetchKhataData();
+      window.dispatchEvent(new CustomEvent('khata-updated'));
     } catch (err) {
-      setAddError(err.response?.data?.message || 'Failed to create customer');
+      setAddError(err.response?.data?.message || err.message || 'Failed to create customer');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmDeleteCustomer = async () => {
+    if (!deleteTargetCustomer?._id) return;
+    const targetId = deleteTargetCustomer._id;
+    try {
+      setIsDeletingCustomer(true);
+      await khataService.deleteCustomer(targetId);
+      const nextList = (customers || []).filter((c) => c._id !== targetId);
+      setCustomers(nextList);
+      await cacheCustomers(tenantId, nextList);
+      setDeleteTargetCustomer(null);
+      if (statementCustomer?._id === targetId) setStatementCustomer(null);
+      await fetchKhataData();
+      window.dispatchEvent(new CustomEvent('khata-updated'));
+    } catch (err) {
+      alert(err.response?.data?.message || err.message || 'Failed to delete Khata customer.');
+    } finally {
+      setIsDeletingCustomer(false);
     }
   };
 
@@ -334,11 +392,38 @@ const KhataPage = () => {
       });
       setIsReceiptOpen(true);
 
+      setCustomers((prev) =>
+        prev.map((c) => {
+          if (c._id !== customerId) return c;
+          const prevTxs = Array.isArray(c.transactions) ? c.transactions : [];
+          const newTx = tx || {
+            _id: `tx_${Date.now()}`,
+            type: 'PAYMENT_RECEIVED',
+            amount: payAmount,
+            balanceAfter: serverNewDebt,
+            paymentMethod: wasooliMode,
+            notes: wasooliNotes || 'Payment Received (Wasooli)',
+            date: new Date().toISOString(),
+          };
+          return {
+            ...c,
+            totalDebt: serverNewDebt,
+            netBalance: serverNewDebt,
+            totalPaid: Number(c.totalPaid || 0) + payAmount,
+            lastPaymentDate: new Date().toISOString(),
+            transactions: [newTx, ...prevTxs],
+          };
+        })
+      );
+
       setWasooliCustomer(null);
       setWasooliAmount('');
       setWasooliNotes('');
+      try {
+        localStorage.setItem('naveedpos_last_khata_update', String(Date.now()));
+      } catch (_) {}
+      window.dispatchEvent(new CustomEvent('khata-updated', { detail: { customerId, newDebt: serverNewDebt } }));
       fetchKhataData();
-      window.dispatchEvent(new CustomEvent('khata-updated'));
     } catch (err) {
       console.warn('Network issue recording wasooli, checking offline fallback:', err);
       const isNetFail =
@@ -413,12 +498,38 @@ const KhataPage = () => {
       });
       setIsReceiptOpen(true);
 
+      setCustomers((prev) =>
+        prev.map((c) => {
+          if (c._id !== customerId) return c;
+          const prevTxs = Array.isArray(c.transactions) ? c.transactions : [];
+          const newTx = tx || {
+            _id: `tx_${Date.now()}`,
+            type: 'UDHAR_GIVEN',
+            amount: creditAmount,
+            balanceAfter: newDebt,
+            orderNumber: udharOrderNumber,
+            notes: udharNotes || 'New Udhar Given / Note Paid',
+            date: new Date().toISOString(),
+          };
+          return {
+            ...c,
+            totalDebt: newDebt,
+            netBalance: newDebt,
+            totalUdhar: Number(c.totalUdhar || 0) + creditAmount,
+            transactions: [newTx, ...prevTxs],
+          };
+        })
+      );
+
       setUdharCustomer(null);
       setUdharAmount('');
       setUdharOrderNumber('');
       setUdharNotes('');
+      try {
+        localStorage.setItem('naveedpos_last_khata_update', String(Date.now()));
+      } catch (_) {}
+      window.dispatchEvent(new CustomEvent('khata-updated', { detail: { customerId, newDebt } }));
       fetchKhataData();
-      window.dispatchEvent(new CustomEvent('khata-updated'));
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to record udhar / note paid');
     } finally {
@@ -605,13 +716,30 @@ const KhataPage = () => {
   const udharCreditLimit = Number(currentUdharCust?.creditLimit || 0);
   const isLimitExceeded = udharCreditLimit > 0 && totalAfterUdhar > udharCreditLimit;
 
-  // Safe Fallback:
+  // Live KPIs computed directly from current customer ledger (with backend metrics fallback when empty)
   const stats = metrics?.stats || metrics || {};
   const statsData = stats || {};
-  const cashSales = statsData.cashSales ?? statsData.todayWasooli ?? todayWasooliCalc ?? 0;
-  const udharGiven = statsData.udharGiven ?? statsData.todayUdhar ?? todayUdharCalc ?? 0;
+  const liveMarketDebt = safeCustomers.reduce(
+    (sum, c) => sum + Math.max(0, Number(c.totalDebt ?? c.netBalance ?? 0)),
+    0
+  );
+  const liveDebtorsCount = safeCustomers.filter(
+    (c) => Number(c.totalDebt ?? c.netBalance ?? 0) > 0
+  ).length;
+  const hasLoadedCustomers = !loading || safeCustomers.length > 0;
+  const cashSales = hasLoadedCustomers
+    ? todayWasooliCalc
+    : (statsData.cashSales ?? statsData.todayWasooli ?? 0);
+  const udharGiven = hasLoadedCustomers
+    ? todayUdharCalc
+    : (statsData.udharGiven ?? statsData.todayUdhar ?? 0);
   const netProfit = statsData.netProfit ?? 0;
-  const totalReceivable = statsData.totalReceivable ?? statsData.totalMarketDebt ?? statsData.totalUdhar ?? 0;
+  const totalReceivable = hasLoadedCustomers
+    ? liveMarketDebt
+    : (statsData.totalReceivable ?? statsData.totalMarketDebt ?? statsData.totalUdhar ?? 0);
+  const activeDebtorsDisplayCount = hasLoadedCustomers
+    ? liveDebtorsCount
+    : (statsData.totalDebtorsCount ?? metrics?.totalDebtorsCount ?? 0);
 
   return (
     <div className="flex-1 p-4 sm:p-6 overflow-y-auto overflow-x-hidden bg-slate-50 dark:bg-slate-950 space-y-6">
@@ -687,7 +815,7 @@ const KhataPage = () => {
         />
         <StatCard
           title="Active Khata Debtors"
-          value={`${statsData.totalDebtorsCount ?? metrics?.totalDebtorsCount ?? 0} / ${safeCustomers.length}`}
+          value={`${activeDebtorsDisplayCount} / ${safeCustomers.length}`}
           icon={Wallet}
           color="blue"
           subtitle="Customers currently owing money"
@@ -906,6 +1034,17 @@ const KhataPage = () => {
                         Nil Baqaya
                       </div>
                     )}
+
+                    {/* 5. Delete Account */}
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTargetCustomer(c)}
+                      className="col-span-2 sm:col-span-4 py-2 px-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1"
+                      title="Delete Khata Account"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Account</span>
+                    </button>
                   </div>
                 </div>
               );
@@ -1066,6 +1205,16 @@ const KhataPage = () => {
                           >
                             <FileText className="w-3.5 h-3.5" />
                             <span>Passbook</span>
+                          </button>
+
+                          {/* Delete Account */}
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTargetCustomer(c)}
+                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800/50 transition"
+                            title="Delete Khata Account"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </td>
@@ -2445,6 +2594,54 @@ const KhataPage = () => {
             </button>
           </div>
         </div>
+      </Modal>
+
+      {/* Delete Khata Account Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(deleteTargetCustomer)}
+        onClose={() => !isDeletingCustomer && setDeleteTargetCustomer(null)}
+        title="Delete Customer Khata Account"
+        maxWidth="max-w-md"
+      >
+        {deleteTargetCustomer && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-800 dark:text-rose-200 space-y-1">
+              <p className="font-bold">
+                Are you sure you want to permanently delete this Khata account?
+              </p>
+              <p>
+                Customer: <strong>{deleteTargetCustomer.name}</strong> ({deleteTargetCustomer.phone})
+              </p>
+              <p>
+                Current Balance:{' '}
+                <strong>
+                  {formatCurrency(
+                    Number(deleteTargetCustomer.totalDebt ?? deleteTargetCustomer.netBalance ?? 0)
+                  )}
+                </strong>
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isDeletingCustomer}
+                onClick={() => setDeleteTargetCustomer(null)}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingCustomer}
+                onClick={handleConfirmDeleteCustomer}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeletingCustomer ? 'Deleting...' : 'Delete Account'}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Digital Khata Thermal & WhatsApp Receipt Modal */}

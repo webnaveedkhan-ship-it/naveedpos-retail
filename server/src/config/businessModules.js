@@ -291,14 +291,9 @@ const INDUSTRY_CATEGORIES = VALID_BUSINESS_TYPES.reduce((acc, key) => {
   return acc;
 }, {});
 
-const normalizeBusinessType = (value, fallback = 'SUPERMARKET') => {
-  if (!value || typeof value !== 'string') return fallback;
-  const cleaned = value.trim().toUpperCase().replace(/[\s-]+/g, '_');
-  if (ALIAS_LOOKUP[cleaned]) return ALIAS_LOOKUP[cleaned];
-  if (cleaned === 'GENERAL' || cleaned === 'GROCERY' || cleaned === 'SUPER_MARKET') {
-    return 'SUPERMARKET';
-  }
-  return BUSINESS_MODULES[cleaned] ? cleaned : fallback;
+const normalizeBusinessType = () => {
+  // Single active SaaS vertical: all stores run exclusively on Supermart & Cash & Carry
+  return 'SUPERMARKET';
 };
 
 const getModuleDefinition = (businessType) => {

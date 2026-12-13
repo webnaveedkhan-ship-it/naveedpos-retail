@@ -3,16 +3,8 @@
  * Single source of truth for Add/Edit Product forms, Categories, Units, and Labels.
  */
 
-export const normalizeBusinessType = (rawType) => {
-  const t = (rawType || 'GENERAL_STORE').toString().trim().toUpperCase();
-  if (t === 'FOOTWEAR' || t === 'SHOES') return 'FOOTWEAR';
-  if (t === 'GARMENTS' || t === 'CLOTHING' || t === 'APPAREL') return 'GARMENTS';
-  if (t === 'PERFUME' || t === 'FRAGRANCE' || t === 'ATTAR') return 'PERFUME';
-  if (t === 'COSMETICS' || t === 'BEAUTY' || t === 'MAKEUP') return 'COSMETICS';
-  if (t === 'RESTAURANT_CAFE' || t === 'RESTAURANT' || t === 'CAFE' || t === 'FOOD') return 'RESTAURANT_CAFE';
-  if (t === 'PHARMACY' || t === 'MEDICAL' || t === 'MEDICINE' || t === 'CHEMIST') return 'PHARMACY';
-  if (t === 'WHOLESALE' || t === 'DISTRIBUTION' || t === 'BULK' || t === 'B2B') return 'WHOLESALE';
-  if (t === 'SUPERMARKET' || t === 'KIRYANA' || t === 'GENERAL_STORE') return 'SUPERMARKET';
+export const normalizeBusinessType = () => {
+  // Single active SaaS vertical: all stores run exclusively on Supermart & Cash & Carry
   return 'SUPERMARKET';
 };
 

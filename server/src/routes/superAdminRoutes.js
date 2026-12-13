@@ -26,6 +26,12 @@ const {
   updatePlansConfiguration,
   getPlatformSettings,
   updatePlatformSettings,
+  updateTenantFeatures,
+  getStarterCatalog,
+  addStarterCatalogItem,
+  updateStarterCatalogItem,
+  deleteStarterCatalogItem,
+  applyStarterCatalogToTenant,
 } = require('../controllers/superAdminController');
 
 // Strict Access Boundary: Reject unauthenticated or normal STORE_ADMIN users with 401/403
@@ -33,6 +39,7 @@ router.use(protect);
 router.use(superAdminOnly);
 
 // Prevent browser/CDN/proxy caching on real-time Super Admin telemetry, stores & payment queues
+// and invalidate server-side read cache automatically after any successful Super Admin write.
 router.use((req, res, next) => {
   res.set({
     'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
@@ -40,6 +47,11 @@ router.use((req, res, next) => {
     Expires: '0',
     'Surrogate-Control': 'no-store',
   });
+  if (req.method !== 'GET' && typeof global.invalidateSuperAdminCache === 'function') {
+    res.on('finish', () => {
+      if (res.statusCode < 400) global.invalidateSuperAdminCache();
+    });
+  }
   next();
 });
 
@@ -86,5 +98,14 @@ router.put('/plans', updatePlansConfiguration);
 // Module G: Global Platform Settings & Official Payment Accounts
 router.get('/settings', getPlatformSettings);
 router.put('/settings', updatePlatformSettings);
+
+// Module H: Per-Store Supermart Feature Flags & Starter Product Catalog
+router.put('/tenants/:id/features', updateTenantFeatures);
+router.patch('/tenants/:id/features', updateTenantFeatures);
+router.get('/starter-catalog', getStarterCatalog);
+router.post('/starter-catalog', addStarterCatalogItem);
+router.put('/starter-catalog/:id', updateStarterCatalogItem);
+router.delete('/starter-catalog/:id', deleteStarterCatalogItem);
+router.post('/starter-catalog/apply/:tenantId', applyStarterCatalogToTenant);
 
 module.exports = router;

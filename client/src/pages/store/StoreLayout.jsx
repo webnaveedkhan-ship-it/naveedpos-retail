@@ -8,6 +8,7 @@ import OfflineStatusIndicator from '../../components/common/OfflineStatusIndicat
 import InstallAppButton from '../../components/common/InstallAppButton';
 import MobileBottomNav from '../../components/common/MobileBottomNav';
 import ErrorBoundary from '../../components/common/ErrorBoundary';
+import { useBarcodeScanner } from '../../utils/barcodeScanner';
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -45,27 +46,19 @@ const StoreLayout = () => {
     'GENERAL_STORE'
   ).toUpperCase();
 
-  const getBusinessModelBadge = (bType) => {
-    switch (bType) {
-      case 'FOOTWEAR': return { icon: '👟', label: 'Footwear & Shoes' };
-      case 'GARMENTS': return { icon: '👗', label: 'Garments & Boutique' };
-      case 'SUPERMARKET': return { icon: '🛒', label: 'Supermarket & Kiryana' };
-      case 'GENERAL_STORE': return { icon: '🏬', label: 'Grocery & Supermart' };
-      case 'PERFUME': return { icon: '🧪', label: 'Perfumery & Attar' };
-      case 'COSMETICS': return { icon: '💄', label: 'Cosmetics & Beauty' };
-      case 'RESTAURANT_CAFE': return { icon: '🍽️', label: 'Restaurant & Cafe' };
-      case 'PHARMACY': return { icon: '💊', label: 'Pharmacy & Medical' };
-      case 'WHOLESALE': return { icon: '📦', label: 'Wholesale & B2B' };
-      default: return { icon: '🛒', label: 'Retail & Supermart' };
-    }
+  const getBusinessModelBadge = () => {
+    return { icon: '🛒', label: 'Supermart & Cash & Carry' };
   };
-  const bizBadge = getBusinessModelBadge(effectiveBusinessType);
+  const bizBadge = getBusinessModelBadge();
 
   const isMasterAdmin =
     Boolean(isSuperAdmin) ||
     Boolean(isImpersonating) ||
     Boolean(localStorage.getItem('impersonatingFrom')) ||
-    (((user?.email || '').toLowerCase() === 'web.naveedkhan@gmail.com' || (user?.email || '').toLowerCase() === 'naveed@naveedpos.com') && !user?.tenantId);
+    ((['web.naveedkhan@gmail.com', 'web.naveedkha@gmail.com', 'naveed@naveedpos.com'].includes(
+      (user?.email || '').toLowerCase()
+    )) &&
+      !user?.tenantId);
 
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
@@ -132,6 +125,27 @@ const StoreLayout = () => {
       });
     }
   };
+
+  // Global USB / Bluetooth Gun Scanner Listener across all store routes
+  // Scanning any barcode outside /pos instantly redirects to POS Billing and adds the product
+  useBarcodeScanner(
+    (scannedCode, parsedPayload) => {
+      if (!scannedCode || location.pathname.startsWith('/pos')) return;
+      try {
+        sessionStorage.setItem(
+          'naveedpos_pending_scan',
+          JSON.stringify({ code: scannedCode, parsedPayload, ts: Date.now() })
+        );
+      } catch (_) {}
+      navigate('/pos', {
+        state: { scannedBarcode: scannedCode, parsedPayload, ts: Date.now() },
+      });
+    },
+    {
+      enabled: !location.pathname.startsWith('/pos'),
+      ignoreInputs: true,
+    }
+  );
 
   // Keyboard shortcut: Ctrl+B or Cmd+B to toggle sidebar anywhere
   useEffect(() => {
@@ -395,7 +409,7 @@ const StoreLayout = () => {
               type="text"
               value={headerSearchQuery}
               onChange={(e) => setHeaderSearchQuery(e.target.value)}
-              placeholder="Quick search article / size..."
+              placeholder="Search barcode, SKU or item..."
               className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-xl bg-slate-100 hover:bg-slate-200/60 dark:bg-slate-900 dark:hover:bg-slate-850 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 transition-all"
             />
           </form>

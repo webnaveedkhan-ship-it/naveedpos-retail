@@ -119,19 +119,30 @@ export const buildWhatsAppReceiptText = (order, storeName = 'NaveedPOS Store') =
     paymentLabel = `Bank Transfer${bName}${ref}`;
   } else if (pMethod === 'KHATA') {
     paymentLabel = 'Khata / Udhar (کھاتا - ادھار)';
+  } else if (pMethod === 'SPLIT') {
+    paymentLabel = 'Cash + Khata (نقد + کھاتہ)';
   }
 
   lines.push(`*GRAND TOTAL: Rs ${order.grandTotal?.toLocaleString()}*`);
   lines.push(`Payment Method: *${paymentLabel}*`);
 
-  if (order.paymentDetails?.previousDebt !== undefined || pMethod === 'KHATA' || order.shopName) {
+  if (order.paymentDetails?.previousDebt !== undefined || pMethod === 'KHATA' || pMethod === 'SPLIT' || order.shopName) {
+    const paidTodayVal =
+      pMethod === 'KHATA'
+        ? 0
+        : pMethod === 'SPLIT'
+        ? Number(order.paymentDetails?.cashAmount ?? order.paymentDetails?.cashTendered ?? 0)
+        : Number(order.paymentDetails?.cashTendered || order.grandTotal || 0);
     lines.push(`━━━━━━━━━━━━━━━━━━━━`);
     lines.push(`📊 *PARTY KHATA RUNNING BALANCE:*`);
     if (order.paymentDetails?.previousDebt !== undefined) {
       lines.push(`Previous Balance: Rs ${order.paymentDetails.previousDebt?.toLocaleString()}`);
     }
     lines.push(`+ Current Invoice: Rs ${order.grandTotal?.toLocaleString()}`);
-    lines.push(`- Paid Today: Rs ${(pMethod === 'KHATA' ? 0 : (order.paymentDetails?.cashTendered || order.grandTotal))?.toLocaleString()}`);
+    lines.push(`- Paid Today: Rs ${paidTodayVal.toLocaleString()}`);
+    if (pMethod === 'SPLIT' && Number(order.paymentDetails?.khataAmount || 0) > 0) {
+      lines.push(`Added to Khata: Rs ${Number(order.paymentDetails.khataAmount).toLocaleString()}`);
+    }
     if (order.paymentDetails?.balanceAfter !== undefined) {
       lines.push(`*NET REMAINING BALANCE: Rs ${order.paymentDetails.balanceAfter?.toLocaleString()}*`);
     }

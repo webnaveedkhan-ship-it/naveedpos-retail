@@ -38,21 +38,30 @@ const MobileBottomNav = () => {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [pendingSlipsCount, setPendingSlipsCount] = useState(0);
 
-  // For Super Admin: Fetch pending slips badge counter
+  // For Super Admin: Fetch pending slips badge counter & sync live events
   useEffect(() => {
     let isMounted = true;
+    const handleSlipsSync = (e) => {
+      const count = Number(e.detail);
+      if (!isNaN(count) && count >= 0) {
+        setPendingSlipsCount(count);
+      }
+    };
+    window.addEventListener('naveedpos_slips_count_sync', handleSlipsSync);
+
     if (isPureSuperAdmin) {
       superAdminService
         .getMetrics()
         .then((res) => {
-          if (isMounted && res.data?.success && res.data?.metrics?.pendingPaymentsCount) {
-            setPendingSlipsCount(res.data.metrics.pendingPaymentsCount);
+          if (isMounted && res.data?.success && res.data?.metrics) {
+            setPendingSlipsCount(res.data.metrics.pendingPaymentsCount ?? 0);
           }
         })
         .catch(() => {});
     }
     return () => {
       isMounted = false;
+      window.removeEventListener('naveedpos_slips_count_sync', handleSlipsSync);
     };
   }, [isPureSuperAdmin, location.pathname]);
 

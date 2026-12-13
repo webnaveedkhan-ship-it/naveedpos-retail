@@ -135,417 +135,118 @@ export const normalizePlan = (rawPlan = {}) => {
 };
 
 export const initialIndustryPlans = {
-  FOOTWEAR: [
-    {
-      id: 'footwear_starter',
-      name: 'Footwear Single Outlet',
-      urdu: 'جوتے سنگل شاپ پیکج',
-      badge: 'Starter',
-      monthlyPrice: 1800,
-      annualPrice: 18000,
-      maxProducts: 600,
-      dailyBills: 150,
-      maxUsers: 2,
-      description: 'Ideal for small shoe shops, chappal stalls & bazaar counters with size 6-11 matrix.',
-      color: 'from-amber-500/20 to-orange-500/20 border-amber-500/40 text-amber-400',
-      buttonColor: 'bg-amber-600 hover:bg-amber-500 text-white',
-    },
-    {
-      id: 'footwear_pro',
-      name: 'Shoe Mart & Boutique Pro',
-      urdu: 'شو مارٹ اور بوٹیک پرو',
-      badge: 'Most Popular',
-      monthlyPrice: 3500,
-      annualPrice: 35000,
-      maxProducts: 3000,
-      dailyBills: 600,
-      maxUsers: 5,
-      description: 'High-volume footwear showrooms, broken size run auto-alerts, and brand turnover tracking.',
-      color: 'from-amber-500/20 to-yellow-500/20 border-amber-500/60 text-amber-300 ring-1 ring-amber-500/30',
-      buttonColor: 'bg-amber-500 hover:bg-amber-400 text-slate-950 font-black',
-    },
-    {
-      id: 'footwear_enterprise',
-      name: 'Footwear Chain & Factory',
-      urdu: 'جوتے ہول سیل اور فیکٹری چین',
-      badge: 'Enterprise',
-      monthlyPrice: 6200,
-      annualPrice: 62000,
-      maxProducts: 99999,
-      dailyBills: 99999,
-      maxUsers: 999,
-      description: 'Shoe factories, carton packers, multi-counter and wholesale cash & carry footwear chains.',
-      color: 'from-amber-600/20 to-rose-500/20 border-amber-600/40 text-amber-400',
-      buttonColor: 'bg-amber-600 hover:bg-amber-500 text-white',
-    },
-  ],
-  GARMENTS: [
-    {
-      id: 'garments_starter',
-      name: 'Single Boutique',
-      urdu: 'سنگل بوتیک پیکج',
-      badge: 'Boutique Tier',
-      monthlyPrice: 2000,
-      annualPrice: 20000,
-      maxProducts: 800,
-      dailyBills: 150,
-      maxUsers: 2,
-      description: 'Ladies boutiques, tailor shops, and apparel stores with sizes S, M, L, XL, XXL.',
-      color: 'from-blue-500/20 to-indigo-500/20 border-blue-500/40 text-blue-400',
-      buttonColor: 'bg-blue-600 hover:bg-blue-500 text-white',
-    },
-    {
-      id: 'garments_pro',
-      name: 'Fashion Outlet & Tailoring Pro',
-      urdu: 'فیشن آؤٹ لیٹ اور ٹیلرنگ ماسٹر',
-      badge: 'Most Popular',
-      monthlyPrice: 3800,
-      annualPrice: 38000,
-      maxProducts: 4000,
-      dailyBills: 800,
-      maxUsers: 8,
-      description: 'Alteration queue tracking, clothing hang-tag barcode printing, and seasonal lawn collections.',
-      color: 'from-blue-500/20 to-cyan-500/20 border-blue-500/60 text-blue-300 ring-1 ring-blue-500/30',
-      buttonColor: 'bg-blue-500 hover:bg-blue-400 text-slate-950 font-black',
-    },
-    {
-      id: 'garments_enterprise',
-      name: 'Garments Department Store',
-      urdu: 'گارمنٹس میگا شو روم چین',
-      badge: 'Enterprise',
-      monthlyPrice: 6800,
-      annualPrice: 68000,
-      maxProducts: 99999,
-      dailyBills: 99999,
-      maxUsers: 999,
-      description: 'Multi-floor fashion showrooms, bridal houses, and master tailoring workshop operations.',
-      color: 'from-indigo-600/20 to-purple-500/20 border-indigo-600/40 text-indigo-400',
-      buttonColor: 'bg-indigo-600 hover:bg-indigo-500 text-white',
-    },
-  ],
   GENERAL_STORE: [
     {
-      id: 'supermart_starter',
-      name: 'Neighborhood Kiryana',
-      urdu: 'کریانہ و جنرل اسٹور',
-      badge: 'Corner Shop',
-      monthlyPrice: 1500,
-      annualPrice: 15000,
-      maxProducts: 400,
-      dailyBills: 100,
-      maxUsers: 2,
-      description: 'Corner Kiryana store with loose scales (Kg/Grams) and Customer Khata Udhar book.',
-      color: 'from-emerald-500/20 to-teal-500/20 border-emerald-500/40 text-emerald-400',
-      buttonColor: 'bg-emerald-600 hover:bg-emerald-500 text-white',
-    },
-    {
       id: 'supermart_pro',
-      name: 'Supermarket Standard',
-      urdu: 'ماڈرن سپر مارکیٹ اسٹینڈرڈ',
-      badge: 'Most Popular',
+      name: 'Standard Plan',
+      urdu: 'اسٹینڈرڈ پلان',
+      badge: 'Standard Plan · Popular',
       monthlyPrice: 3200,
       annualPrice: 32000,
       maxProducts: 3500,
       dailyBills: 1000,
       maxUsers: 6,
-      description: 'Sub-second barcode terminal, expiry watchdog (<30 days), and carton unboxing.',
+      description: 'Standard Plan — Inventory Barcode Scanner, 30-day Expiry Watchdog, Loose KG/Grams, WhatsApp Digital Receipts & 80mm Urdu Khata.',
       color: 'from-emerald-500/20 to-cyan-500/20 border-emerald-500/60 text-emerald-300 ring-1 ring-emerald-500/30',
       buttonColor: 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black',
     },
     {
       id: 'supermart_enterprise',
-      name: 'Mega Mart / Cash & Carry',
-      urdu: 'میگا کیش اینڈ کیری ہائپر مارٹ',
-      badge: 'Enterprise',
+      name: 'Premium Plan',
+      urdu: 'پریمیم پلان',
+      badge: 'Premium Plan · Full VIP',
       monthlyPrice: 5800,
       annualPrice: 58000,
       maxProducts: 99999,
       dailyBills: 99999,
       maxUsers: 999,
-      description: 'Multi-lane barcode checkout, supplier GRN payables, and high-volume warehouse replenishment.',
+      description: 'Premium Plan — All Standard features + Unlimited SKUs, Multi-Lane Cash & Carry terminals, Supplier GRN & Cloud JSON Backup.',
       color: 'from-emerald-600/20 to-blue-500/20 border-emerald-600/40 text-emerald-400',
       buttonColor: 'bg-emerald-600 hover:bg-emerald-500 text-white',
-    },
-  ],
-  PERFUME: [
-    {
-      id: 'perfume_starter',
-      name: 'Attar & Fragrance Kiosk',
-      urdu: 'عطر و پرفیوم اسٹال پیکج',
-      badge: 'Fragrance Kiosk',
-      monthlyPrice: 1800,
-      annualPrice: 18000,
-      maxProducts: 500,
-      dailyBills: 120,
-      maxUsers: 2,
-      description: 'Mall fragrance kiosk, traditional Ittar shop, with precision ML & Tola volume dispensing.',
-      color: 'from-purple-500/20 to-pink-500/20 border-purple-500/40 text-purple-400',
-      buttonColor: 'bg-purple-600 hover:bg-purple-500 text-white',
-    },
-    {
-      id: 'perfume_pro',
-      name: 'Luxury Perfumery House',
-      urdu: 'لگژری پرفیوم اور عطر ہاؤس',
-      badge: 'Most Popular',
-      monthlyPrice: 3600,
-      annualPrice: 36000,
-      maxProducts: 3000,
-      dailyBills: 600,
-      maxUsers: 5,
-      description: 'Tester spray vs sold bottle ROI conversion auditor and bespoke client formula recipe vault.',
-      color: 'from-purple-500/20 to-fuchsia-500/20 border-purple-500/60 text-purple-300 ring-1 ring-purple-500/30',
-      buttonColor: 'bg-purple-500 hover:bg-purple-400 text-slate-950 font-black',
-    },
-    {
-      id: 'perfume_enterprise',
-      name: 'Attar Chain & Manufacturer',
-      urdu: 'عطر فیکٹری اور برانڈڈ پرفیوم چین',
-      badge: 'Enterprise',
-      monthlyPrice: 6500,
-      annualPrice: 65000,
-      maxProducts: 99999,
-      dailyBills: 99999,
-      maxUsers: 999,
-      description: 'Bulk perfume oil drum inventory, wholesale tola packing, and centralized blend formulations.',
-      color: 'from-purple-600/20 to-indigo-500/20 border-purple-600/40 text-purple-400',
-      buttonColor: 'bg-purple-600 hover:bg-purple-500 text-white',
-    },
-  ],
-  COSMETICS: [
-    {
-      id: 'cosmetics_starter',
-      name: 'Cosmetics Single Outlet',
-      urdu: 'کاسمیٹکس سنگل شاپ پیکج',
-      badge: 'Starter',
-      monthlyPrice: 1800,
-      annualPrice: 18000,
-      maxProducts: 800,
-      dailyBills: 150,
-      maxUsers: 2,
-      description: 'Ideal for small cosmetics shops, makeup kiosks, and beauty counters with shade/variant & volume tracking.',
-      color: 'from-pink-500/20 to-rose-500/20 border-pink-500/40 text-pink-400',
-      buttonColor: 'bg-pink-600 hover:bg-pink-500 text-white',
-    },
-    {
-      id: 'cosmetics_pro',
-      name: 'Cosmetics & Beauty Pro',
-      urdu: 'کاسمیٹکس اینڈ بیوٹی پرو',
-      badge: 'Most Popular',
-      monthlyPrice: 3400,
-      annualPrice: 34000,
-      maxProducts: 4000,
-      dailyBills: 600,
-      maxUsers: 6,
-      description: 'Batch/expiry alerts, full shade/ml matrix, tester spray audit, and Customer Khata Udhar ledger.',
-      color: 'from-pink-500/20 to-fuchsia-500/20 border-pink-500/60 text-pink-300 ring-1 ring-pink-500/30',
-      buttonColor: 'bg-pink-500 hover:bg-pink-400 text-slate-950 font-black',
-    },
-    {
-      id: 'cosmetics_enterprise',
-      name: 'Cosmetics Mart & Multi-Branch',
-      urdu: 'کاسمیٹکس مارٹ ملٹی برانچ',
-      badge: 'Enterprise',
-      monthlyPrice: 6000,
-      annualPrice: 60000,
-      maxProducts: 99999,
-      dailyBills: 99999,
-      maxUsers: 999,
-      description: 'Multi-branch cosmetics chains, beauty importer master catalog, unlimited SKUs and multi-counter terminals.',
-      color: 'from-rose-600/20 to-pink-600/20 border-rose-600/40 text-rose-400',
-      buttonColor: 'bg-rose-600 hover:bg-rose-500 text-white',
-    },
-  ],
-  RESTAURANT_CAFE: [
-    {
-      id: 'restaurant_starter',
-      name: 'Cafe & Chai Kiosk',
-      urdu: 'کیفے، چائے و فاسٹ فوڈ کیوسک',
-      badge: 'Starter',
-      monthlyPrice: 2200,
-      annualPrice: 22000,
-      maxProducts: 300,
-      dailyBills: 200,
-      maxUsers: 2,
-      description: 'Chai dhabas, burger/shawarma stalls, coffee shops with fast token generation & takeaway receipts.',
-      color: 'from-orange-500/20 to-amber-500/20 border-orange-500/40 text-orange-400',
-      buttonColor: 'bg-orange-600 hover:bg-orange-500 text-white',
-    },
-    {
-      id: 'restaurant_pro',
-      name: 'Restaurant & Fast Food Pro',
-      urdu: 'ریسٹورنٹ اور فاسٹ فوڈ پرو',
-      badge: 'Most Popular',
-      monthlyPrice: 4200,
-      annualPrice: 42000,
-      maxProducts: 2000,
-      dailyBills: 800,
-      maxUsers: 6,
-      description: 'Table management, KOT printing, Dine-In / Takeaway / Delivery modes, modifier add-ons & portion sizes.',
-      color: 'from-orange-500/20 to-red-500/20 border-orange-500/60 text-orange-300 ring-1 ring-orange-500/30',
-      buttonColor: 'bg-orange-500 hover:bg-orange-400 text-slate-950 font-black',
-    },
-    {
-      id: 'restaurant_enterprise',
-      name: 'Food Chain & Multi-Branch',
-      urdu: 'فوڈ چین اور ملٹی برانچ ریسٹورنٹ',
-      badge: 'Enterprise',
-      monthlyPrice: 7500,
-      annualPrice: 75000,
-      maxProducts: 99999,
-      dailyBills: 99999,
-      maxUsers: 999,
-      description: 'Multi-branch food chains, centralized recipe cost tracking, kitchen display routing, and unlimited terminals.',
-      color: 'from-orange-600/20 to-amber-600/20 border-orange-600/40 text-orange-400',
-      buttonColor: 'bg-orange-600 hover:bg-orange-500 text-white',
-    },
-  ],
-  PHARMACY: [
-    {
-      id: 'pharmacy_starter',
-      name: 'Pharmacy Single Outlet',
-      urdu: 'فارمیسی سنگل شاپ پیکج',
-      badge: 'Starter',
-      monthlyPrice: 2500,
-      annualPrice: 25000,
-      maxProducts: 2000,
-      dailyBills: 250,
-      maxUsers: 2,
-      description: 'Ideal for neighborhood medical stores, clinics & dispensaries with formula search & expiry alerts.',
-      color: 'from-teal-500/20 to-emerald-500/20 border-teal-500/40 text-teal-400',
-      buttonColor: 'bg-teal-600 hover:bg-teal-500 text-white',
-    },
-    {
-      id: 'pharmacy_pro',
-      name: 'Pharmacy & Drug Store Pro',
-      urdu: 'فارمیسی اور ڈرگ اسٹور پرو',
-      badge: 'Most Popular',
-      monthlyPrice: 4800,
-      annualPrice: 48000,
-      maxProducts: 8000,
-      dailyBills: 800,
-      maxUsers: 6,
-      description: 'Near-expiry auto-alerts (30d), batch # tracking, strip/box billing, patient Khata and narcotics book.',
-      color: 'from-teal-500/20 to-cyan-500/20 border-teal-500/60 text-teal-300 ring-1 ring-teal-500/30',
-      buttonColor: 'bg-teal-500 hover:bg-teal-400 text-slate-950 font-black',
-    },
-    {
-      id: 'pharmacy_enterprise',
-      name: 'Hospital Pharmacy & Chain',
-      urdu: 'ہسپتال فارمیسی اور میڈیکل چین',
-      badge: 'Enterprise',
-      monthlyPrice: 8500,
-      annualPrice: 85000,
-      maxProducts: 99999,
-      dailyBills: 99999,
-      maxUsers: 999,
-      description: 'Hospital indoor/outdoor pharmacies, pharma distributor depots, multi-counter billing and central formulary.',
-      color: 'from-teal-600/20 to-emerald-600/20 border-teal-600/40 text-teal-400',
-      buttonColor: 'bg-teal-600 hover:bg-teal-500 text-white',
-    },
-  ],
-  WHOLESALE: [
-    {
-      id: 'wholesale_starter',
-      name: 'Wholesale Single Depot',
-      urdu: 'ہول سیل سنگل گودام پیکج',
-      badge: 'Starter',
-      monthlyPrice: 3000,
-      annualPrice: 30000,
-      maxProducts: 2500,
-      dailyBills: 300,
-      maxUsers: 3,
-      description: 'Ideal for city wholesale traders, FMCG agencies & distributors with carton/piece billing and party Khatas.',
-      color: 'from-amber-500/20 to-yellow-500/20 border-amber-500/40 text-amber-400',
-      buttonColor: 'bg-amber-600 hover:bg-amber-500 text-white',
-    },
-    {
-      id: 'wholesale_pro',
-      name: 'Wholesale Distribution Pro',
-      urdu: 'ڈسٹری بیوشن اور ایجنسی پرو',
-      badge: 'Most Popular',
-      monthlyPrice: 5500,
-      annualPrice: 55000,
-      maxProducts: 10000,
-      dailyBills: 1200,
-      maxUsers: 8,
-      description: 'Carton/pack math, dual wholesale/retail pricing, B2B dealer Khata with previous balance on invoice & Bilty tracker.',
-      color: 'from-amber-500/20 to-orange-500/20 border-amber-500/60 text-amber-300 ring-1 ring-amber-500/30',
-      buttonColor: 'bg-amber-500 hover:bg-amber-400 text-slate-950 font-black',
-    },
-    {
-      id: 'wholesale_enterprise',
-      name: 'Mega FMCG & Multi-Depot Chain',
-      urdu: 'میگا ایف ایم سی جی اور ملٹی ڈپو نیٹ ورک',
-      badge: 'Enterprise',
-      monthlyPrice: 9500,
-      annualPrice: 95000,
-      maxProducts: 99999,
-      dailyBills: 99999,
-      maxUsers: 999,
-      description: 'Regional distribution networks, delivery route management, gate passes, vehicle dispatching & unlimited terminals.',
-      color: 'from-amber-600/20 to-yellow-600/20 border-amber-600/40 text-amber-400',
-      buttonColor: 'bg-amber-600 hover:bg-amber-500 text-white',
     },
   ],
 };
 
 export const industryMetadata = [
-  { id: 'FOOTWEAR', label: 'Footwear & Shoes', icon: '👟' },
-  { id: 'GARMENTS', label: 'Garments & Boutique', icon: '👕' },
-  { id: 'GENERAL_STORE', label: 'Supermart & Kiryana', icon: '🛒' },
-  { id: 'PERFUME', label: 'Perfumery & Attar', icon: '🧪' },
-  { id: 'COSMETICS', label: 'Cosmetics & Beauty', icon: '💄' },
-  { id: 'RESTAURANT_CAFE', label: 'Restaurant & Cafe', icon: '🍔' },
-  { id: 'PHARMACY', label: 'Pharmacy & Medical', icon: '💊' },
-  { id: 'WHOLESALE', label: 'Wholesale & FMCG', icon: '📦' },
+  {
+    id: 'GENERAL_STORE',
+    label: 'Supermart & Cash & Carry',
+    urdu: 'سپر مارکیٹ اور کیش اینڈ کیری',
+    icon: '🛒',
+  },
 ];
 
-export const normalizeIndustryKey = (type) => {
-  if (!type) return 'GENERAL_STORE';
-  const norm = String(type).toUpperCase().trim();
-  if (['SUPERMARKET', 'KIRYANA', 'GROCERY'].includes(norm)) return 'GENERAL_STORE';
-  if (['RESTAURANT', 'CAFE', 'FOOD', 'RESTAURANT_CAFE'].includes(norm)) return 'RESTAURANT_CAFE';
-  if (['PHARMACY', 'MEDICAL', 'CHEMIST'].includes(norm)) return 'PHARMACY';
-  if (['WHOLESALE', 'DISTRIBUTION', 'FMCG', 'BULK', 'B2B'].includes(norm)) return 'WHOLESALE';
-  if (['FOOTWEAR', 'SHOES'].includes(norm)) return 'FOOTWEAR';
-  if (['GARMENTS', 'BOUTIQUE', 'CLOTH'].includes(norm)) return 'GARMENTS';
-  if (['PERFUME', 'ATTAR'].includes(norm)) return 'PERFUME';
-  if (['COSMETICS', 'BEAUTY'].includes(norm)) return 'COSMETICS';
-  if (initialIndustryPlans[norm]) return norm;
+export const normalizeIndustryKey = () => {
   return 'GENERAL_STORE';
 };
 
 export const getStoreBusinessTiers = (businessType, configuredPlans = null) => {
   const normKey = normalizeIndustryKey(businessType);
   if (configuredPlans && Array.isArray(configuredPlans[normKey]) && configuredPlans[normKey].length > 0) {
-    return configuredPlans[normKey].map(normalizePlan);
+    return sanitizeSupermartPlans(configuredPlans[normKey]);
   }
   try {
     const saved = localStorage.getItem('naveedpos_plans_pricing');
     if (saved) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed[normKey]) && parsed[normKey].length > 0) {
-        return parsed[normKey].map(normalizePlan);
+        return sanitizeSupermartPlans(parsed[normKey]);
       }
     }
   } catch {}
-  return (initialIndustryPlans[normKey] || initialIndustryPlans.GENERAL_STORE || []).map(normalizePlan);
+  return sanitizeSupermartPlans(initialIndustryPlans[normKey] || initialIndustryPlans.GENERAL_STORE || []);
 };
 
-const PlansAndPricing = () => {
-  const [activeModule, setActiveModule] = useState('FOOTWEAR');
+const sanitizeSupermartPlans = (rawList = []) => {
+  const defaults = initialIndustryPlans.GENERAL_STORE.map(normalizePlan);
+  const incoming = Array.isArray(rawList) ? rawList : [];
+  const filtered = incoming.filter((p) => {
+    if (!p || !p.id) return false;
+    const idLow = String(p.id).toLowerCase();
+    const nameLow = String(p.name || '').toLowerCase();
+    return idLow !== 'supermart_starter' && !nameLow.includes('kiryana') && !nameLow.includes('neighborhood');
+  });
+
+  const merged = defaults.map((def) => {
+    const match = filtered.find((p) => p.id === def.id);
+    if (!match) return def;
+    const matchNameLow = String(match.name || '').toLowerCase();
+    const useCanonicalCopy =
+      !match.name ||
+      matchNameLow.includes('kiryana') ||
+      matchNameLow === 'supermarket standard' ||
+      matchNameLow === 'supermart & cash & carry standard' ||
+      matchNameLow === 'cash & carry enterprise' ||
+      matchNameLow === 'mega mart / cash & carry';
+    return normalizePlan({
+      ...def,
+      ...match,
+      name: useCanonicalCopy ? def.name : match.name,
+      urdu: useCanonicalCopy ? def.urdu : match.urdu || def.urdu,
+      badge: useCanonicalCopy ? def.badge : match.badge || def.badge,
+      description: useCanonicalCopy ? def.description : match.description || def.description,
+    });
+  });
+
+  const customExtras = filtered
+    .filter((p) => !defaults.some((def) => def.id === p.id))
+    .map(normalizePlan);
+
+  return [...merged, ...customExtras];
+};
+
+const PlansAndPricing = ({ tenants: propTenants = [] }) => {
+  const [activeModule] = useState('GENERAL_STORE');
+  const [tenantsList, setTenantsList] = useState(Array.isArray(propTenants) ? propTenants : []);
   const [plansByModule, setPlansByModule] = useState(() => {
     try {
       const saved = localStorage.getItem('naveedpos_plans_pricing');
       if (saved) {
         const parsed = JSON.parse(saved);
-        const normalized = {};
-        Object.keys(parsed).forEach((k) => {
-          if (Array.isArray(parsed[k])) {
-            normalized[k] = parsed[k].map(normalizePlan);
-          }
-        });
-        return { ...initialIndustryPlans, ...normalized };
+        return {
+          ...initialIndustryPlans,
+          GENERAL_STORE: sanitizeSupermartPlans(parsed.GENERAL_STORE),
+        };
       }
     } catch {}
     const init = {};
@@ -557,13 +258,14 @@ const PlansAndPricing = () => {
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [expandedQuotaPlanId, setExpandedQuotaPlanId] = useState(null);
+  const [trialActive, setTrialActive] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newPlan, setNewPlan] = useState({
     name: '',
     urdu: '',
-    badge: 'Custom Tier',
-    monthlyPrice: 2500,
-    annualPrice: 25000,
+    badge: 'Paid Plan',
+    monthlyPrice: 3500,
+    annualPrice: 35000,
     maxProducts: 2000,
     dailyBills: 500,
     maxUsers: 4,
@@ -571,41 +273,39 @@ const PlansAndPricing = () => {
   });
 
   useEffect(() => {
+    if (Array.isArray(propTenants) && propTenants.length > 0) {
+      setTenantsList(propTenants);
+    }
+  }, [propTenants]);
+
+  useEffect(() => {
+    if (Array.isArray(propTenants) && propTenants.length > 0) return;
+    let mounted = true;
+    superAdminService
+      .getTenants({ status: 'all', plan: 'all' })
+      .then((res) => {
+        if (mounted && res?.data?.success && Array.isArray(res.data.tenants)) {
+          setTenantsList(res.data.tenants);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [propTenants]);
+
+  useEffect(() => {
     const loadBackendPlans = async () => {
       try {
         const res = await superAdminService.getPlans();
         if (res?.data?.plans) {
           const backendModulePlans = res.data.plans;
-          setPlansByModule((prev) => {
-            const merged = { ...prev };
-            Object.keys(backendModulePlans).forEach((mod) => {
-              const incoming = Array.isArray(backendModulePlans[mod])
-                ? backendModulePlans[mod].map(normalizePlan)
-                : [];
-              if (incoming.length > 0) {
-                if (Array.isArray(merged[mod]) && merged[mod].length > 0) {
-                  merged[mod] = merged[mod].map((localP) => {
-                    const match = incoming.find((bp) => bp.id === localP.id);
-                    if (match) {
-                      return normalizePlan({
-                        ...localP,
-                        ...match,
-                        monthlyPrice: match.monthlyPrice ?? localP.monthlyPrice,
-                        annualPrice: match.yearlyPrice ?? match.annualPrice ?? localP.annualPrice,
-                        maxProducts: match.maxProducts ?? match.limits?.maxProducts ?? localP.maxProducts,
-                        maxUsers: match.maxUsers ?? match.limits?.maxUsers ?? localP.maxUsers,
-                        dailyBills: match.dailyBills ?? match.limits?.dailyBills ?? localP.dailyBills,
-                      });
-                    }
-                    return normalizePlan(localP);
-                  });
-                } else {
-                  merged[mod] = incoming;
-                }
-              }
-            });
-            return merged;
-          });
+          setPlansByModule((prev) => ({
+            ...prev,
+            GENERAL_STORE: sanitizeSupermartPlans(
+              backendModulePlans.GENERAL_STORE || prev.GENERAL_STORE
+            ),
+          }));
         }
       } catch {
         // Fallback to local state
@@ -614,13 +314,65 @@ const PlansAndPricing = () => {
     loadBackendPlans();
   }, []);
 
-  const currentPlans = (
+  const currentPlans = sanitizeSupermartPlans(
     plansByModule[activeModule] ||
     initialIndustryPlans[activeModule] ||
     plansByModule.GENERAL_STORE ||
     initialIndustryPlans.GENERAL_STORE ||
     []
-  ).map(normalizePlan);
+  );
+
+  // Live subscription breakdown across Free Trials vs 2 Paid Plans
+  const subscriptionStats = React.useMemo(() => {
+    const list = Array.isArray(tenantsList) ? tenantsList : [];
+    const now = new Date();
+    let trialStores = 0;
+    let paidPlan1Stores = 0;
+    let paidPlan2Stores = 0;
+    let expiredStores = 0;
+
+    list.forEach((t) => {
+      const isExp =
+        t.status === 'expired' ||
+        t.status === 'suspended' ||
+        (t.subscriptionExpiresAt && new Date(t.subscriptionExpiresAt) < now);
+      if (isExp) {
+        expiredStores++;
+        return;
+      }
+
+      const planStr = String(t.plan || '').toLowerCase();
+      const isTr =
+        t.status === 'trial' ||
+        planStr === 'trial' ||
+        planStr === 'free' ||
+        planStr.includes('trial');
+
+      if (isTr) {
+        trialStores++;
+      } else if (
+        planStr === 'supermart_enterprise' ||
+        planStr === 'premium' ||
+        planStr === 'yearly' ||
+        planStr.includes('enterprise') ||
+        planStr.includes('chain') ||
+        planStr.includes('mega')
+      ) {
+        paidPlan2Stores++;
+      } else {
+        paidPlan1Stores++;
+      }
+    });
+
+    return {
+      totalStores: list.length,
+      trialStores,
+      paidPlan1Stores,
+      paidPlan2Stores,
+      totalPaidStores: paidPlan1Stores + paidPlan2Stores,
+      expiredStores,
+    };
+  }, [tenantsList]);
 
   const handlePlanFieldChange = (id, field, value) => {
     setPlansByModule((prev) => {
@@ -732,7 +484,7 @@ const PlansAndPricing = () => {
             </span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
-            Configure monthly and annual subscription rates, inventory quotas, and limits tailored per Pakistani retail sector.
+            Configure monthly and annual subscription rates, barcode SKU quotas, and limits tailored exclusively for Pakistani Supermart &amp; Cash &amp; Carry stores.
           </p>
         </div>
 
@@ -741,7 +493,7 @@ const PlansAndPricing = () => {
             type="button"
             onClick={() => setIsAddModalOpen(true)}
             className="flex items-center space-x-1.5 px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-bold text-xs rounded-xl border border-slate-300 dark:border-slate-700 shadow-xs active:scale-[0.97] transition min-h-[44px]"
-            title="Add Custom Tier for this Industry"
+            title="Add Custom Tier for Supermart & Cash & Carry"
           >
             <Plus className="w-4 h-4 text-indigo-500" />
             <span>Add Plan Tier</span>
@@ -773,33 +525,233 @@ const PlansAndPricing = () => {
         </div>
       </div>
 
-      {/* 8 Industry Vertical Selector Tabs */}
-      <div className="flex items-center p-1.5 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl gap-1.5 overflow-x-auto no-scrollbar pb-2 sm:pb-1.5 max-w-full">
-        {industryMetadata.map((ind) => {
-          const isSel = activeModule === ind.id;
-          return (
-            <button
-              key={ind.id}
-              type="button"
-              onClick={() => setActiveModule(ind.id)}
-              className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 whitespace-nowrap active:scale-95 min-h-[44px] flex-shrink-0 ${
-                isSel
-                  ? 'bg-brand-600 text-white shadow-md font-black'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800/60'
-              }`}
-            >
-              <span>{ind.icon}</span>
-              <span>{ind.label}</span>
-            </button>
-          );
-        })}
+      {/* Single Active Business Module Banner: Supermart & Cash & Carry */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4 bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 rounded-2xl">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xl shadow-sm flex-shrink-0">
+            🛒
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-black text-slate-900 dark:text-white">
+                Supermart &amp; Cash &amp; Carry
+              </span>
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 rounded-full border border-emerald-300/60 dark:border-emerald-700/60">
+                سپر مارکیٹ اور کیش اینڈ کیری
+              </span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+                Active SaaS Module
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+              All subscription tiers below unlock Supermart POS, Inventory Barcode Scanner, Loose KG weights &amp; Khata workflows.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+          <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+            📷 Inventory Scanner
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+            ⚖️ Loose KG / Cartons
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+            ⏳ 30-Day Expiry Alert
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+            🧾 80mm Urdu Khata
+          </span>
+        </div>
       </div>
 
-      {/* Plan Cards Grid */}
+      {/* Live Free Trial vs 2 Paid Plans Subscription Overview */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+              1 Free Trial Plan (14 Days)
+            </div>
+            <div className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+              {subscriptionStats.trialStores} Free Trials
+            </div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-400">
+              Rs. 0 · Evaluation Stores
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <Sparkles className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              {currentPlans.length} Paid Plans Active
+            </div>
+            <div className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+              {subscriptionStats.totalPaidStores} Paid Stores
+            </div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-400">
+              Combined Commercial Licenses
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <CreditCard className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+              Paid Plan 1 · Standard
+            </div>
+            <div className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+              {subscriptionStats.paidPlan1Stores} Stores
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              Standard Plan (Rs. 3,200/mo)
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+            <Zap className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Paid Plan 2 · Premium
+            </div>
+            <div className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+              {subscriptionStats.paidPlan2Stores} Stores
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              Premium Plan ({subscriptionStats.expiredStores} Expired)
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
+      {/* Plan Cards Grid: 14-Day Free Trial + 2 Paid Plans */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-        {(currentPlans || []).map((plan) => {
+        {/* Card 1: 14-Day Free Trial */}
+        <div
+          className={`bg-white dark:bg-slate-900 border-2 border-amber-400/60 dark:border-amber-500/40 rounded-2xl p-5 flex flex-col justify-between transition relative overflow-hidden shadow-sm ${
+            !trialActive ? 'opacity-70 grayscale-[20%]' : ''
+          }`}
+        >
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center space-x-1.5">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                  Free Trial Plan
+                </span>
+                {!trialActive && (
+                  <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                    Paused
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => setTrialActive((prev) => !prev)}
+                  className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center gap-1 transition"
+                  title={trialActive ? 'Pause new 14-day free trials' : 'Enable 14-day free trials'}
+                >
+                  {trialActive ? (
+                    <ToggleRight className="w-5 h-5 text-emerald-500" />
+                  ) : (
+                    <ToggleLeft className="w-5 h-5 text-slate-400" />
+                  )}
+                </button>
+                <span className="text-[10px] font-mono font-bold text-slate-400">
+                  ID: trial
+                </span>
+              </div>
+            </div>
+
+            <h3 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+              14-Day Free Trial
+            </h3>
+            <p className="text-xs font-bold text-amber-600 dark:text-amber-400 mb-2 font-sans" dir="rtl">
+              14 دن کا مفت ٹرائل — اسٹینڈرڈ اور پریمیم کے تمام فیچرز شامل ہیں
+            </p>
+
+            <div className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-black bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+              <span>{subscriptionStats.trialStores} Stores Active on Free Trial</span>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
+              Full-access 14-day evaluation: unlocks ALL Standard Plan &amp; Premium Plan features (WhatsApp Receipts, Scanner, Multi-Counter, GRN &amp; Backups).
+            </p>
+
+            <div className="space-y-2 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 mb-4">
+              <div className="flex items-baseline justify-between">
+                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Trial Cost</span>
+                <span className="text-lg font-black text-amber-700 dark:text-amber-300">Rs. 0</span>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                <span>Evaluation Window</span>
+                <span className="font-bold text-slate-900 dark:text-white">14 Days · All Features</span>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                <span>Upgrade Path</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">Standard Plan or Premium Plan</span>
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 py-1 border-b border-slate-100 dark:border-slate-800">
+                <span>Max Products &amp; Khata</span>
+                <span className="font-bold text-slate-900 dark:text-white">Unlimited (All Features)</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 py-1 border-b border-slate-100 dark:border-slate-800">
+                <span>WhatsApp Digital Receipts</span>
+                <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Unlocked
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 py-1 border-b border-slate-100 dark:border-slate-800">
+                <span>Multi-Counter &amp; GRN + Backup</span>
+                <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Unlocked
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 py-1">
+                <span>80mm Urdu + Smart Khata</span>
+                <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Unlocked
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setTrialActive((prev) => !prev)}
+            className="w-full mt-5 py-2.5 rounded-xl font-bold text-xs transition active:scale-[0.98] min-h-[44px] flex items-center justify-center space-x-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black"
+          >
+            <span>{trialActive ? '14-Day Free Trial Active' : 'Enable 14-Day Free Trial'}</span>
+            <Sparkles className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Paid Plans (2 Core Plans + Any Custom Paid Plans) */}
+        {(currentPlans || []).map((plan, idx) => {
           const isInactive = plan.isActive === false;
           const isExpandedQuota = expandedQuotaPlanId === plan.id;
+          const subscriberCount =
+            plan.id === 'supermart_pro' || idx === 0
+              ? subscriptionStats.paidPlan1Stores
+              : plan.id === 'supermart_enterprise' || idx === 1
+                ? subscriptionStats.paidPlan2Stores
+                : Number(plan.activeSubscribers || 0);
 
           return (
             <div
@@ -812,7 +764,7 @@ const PlansAndPricing = () => {
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center space-x-1.5">
                     <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-white">
-                      {plan.badge || 'Tier'}
+                      {plan.badge || `Paid Plan ${idx + 1}`}
                     </span>
                     {isInactive && (
                       <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30">
@@ -848,6 +800,9 @@ const PlansAndPricing = () => {
                     {plan.urdu}
                   </p>
                 )}
+                <div className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                  <span>{subscriberCount} Stores on this Paid Plan</span>
+                </div>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
                   {plan.description}
                 </p>
@@ -1136,7 +1091,7 @@ const PlansAndPricing = () => {
                   rows="2"
                   value={newPlan.description}
                   onChange={(e) => setNewPlan({ ...newPlan, description: e.target.value })}
-                  placeholder="Tailored for high-growth Pakistani retail operations..."
+                  placeholder="Tailored for Pakistani Supermart & Cash & Carry retail operations..."
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-indigo-500"
                 />
               </div>

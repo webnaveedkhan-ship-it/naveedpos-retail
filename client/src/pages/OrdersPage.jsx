@@ -172,7 +172,7 @@ const OrdersPage = () => {
   };
 
   return (
-    <div className="flex-1 p-3 sm:p-6 overflow-y-auto bg-slate-50 dark:bg-slate-950 animate-fadeIn">
+    <div className="flex-1 p-3 sm:p-6 pb-20 sm:pb-6 overflow-y-auto overflow-x-hidden min-w-0 bg-slate-50 dark:bg-slate-950 animate-fadeIn">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>

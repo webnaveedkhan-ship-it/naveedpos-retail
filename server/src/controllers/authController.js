@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Tenant = require('../models/Tenant');
 const memoryStore = require('../config/memoryStore');
-const { getPlanLimits } = require('../config/plans');
+const { getPlanLimits, resolveEffectivePlanLimits } = require('../config/plans');
 const { getDummyProducts } = require('../config/dummyProducts');
 const { resolveTenantModuleContext, normalizeBusinessType } = require('../config/businessModules');
 const otpStore = require('../utils/otpStore');
@@ -74,7 +74,7 @@ const sendTokenResponse = async (user, statusCode, res, extra = {}, req = null) 
             status: t.status,
             plan: t.plan || 'trial',
             businessType: t.businessType || 'GENERAL_STORE',
-            planLimits: t.planLimits || getPlanLimits(t.plan),
+            planLimits: resolveEffectivePlanLimits(t.plan, t.planLimits, t.businessType || 'GENERAL_STORE'),
             taxRate: t.settings?.taxRate ?? 0,
             subscriptionExpiresAt: t.subscriptionExpiresAt,
             trialEndsAt: t.subscriptionExpiresAt,
@@ -92,7 +92,7 @@ const sendTokenResponse = async (user, statusCode, res, extra = {}, req = null) 
             status: t.status,
             plan: t.plan || 'trial',
             businessType: t.businessType || 'GENERAL_STORE',
-            planLimits: t.planLimits || getPlanLimits(t.plan),
+            planLimits: resolveEffectivePlanLimits(t.plan, t.planLimits, t.businessType || 'GENERAL_STORE'),
             taxRate: t.settings?.taxRate ?? 0,
             subscriptionExpiresAt: t.subscriptionExpiresAt,
             trialEndsAt: t.subscriptionExpiresAt,
@@ -109,7 +109,7 @@ const sendTokenResponse = async (user, statusCode, res, extra = {}, req = null) 
   // ONLY web.naveedkhan@gmail.com (or process.env.ADMIN_EMAIL) with role SUPER_ADMIN and NO tenantId can EVER be SUPER_ADMIN!
   // Store merchant accounts (RESTAURANT_CAFE, PHARMACY, etc.) are strictly non-admin (STORE_OWNER / CASHIER)
   const isMasterSuperAdmin =
-    (rawEmail === 'web.naveedkhan@gmail.com' || rawEmail === MASTER_EMAIL || rawEmail === 'naveed@naveedpos.com') &&
+    isMasterSuperAdminEmail(rawEmail) &&
     rawRole === 'SUPER_ADMIN' &&
     !user.tenantId &&
     user.businessType !== 'RESTAURANT_CAFE' &&
@@ -139,8 +139,11 @@ const sendTokenResponse = async (user, statusCode, res, extra = {}, req = null) 
       ? demoBusinessTypeOverride
       : normalizeBusinessType(tenantData?.businessType || user.businessType || 'GENERAL_STORE');
 
-  const effectivePlanLimits =
-    tenantData?.planLimits || (normalizedRole === 'SUPER_ADMIN' ? getPlanLimits('premium') : getPlanLimits('trial'));
+  const effectivePlanLimits = resolveEffectivePlanLimits(
+    tenantData?.plan || (normalizedRole === 'SUPER_ADMIN' ? 'premium' : 'trial'),
+    tenantData?.planLimits,
+    effectiveBusinessType
+  );
 
   const moduleCtx = resolveTenantModuleContext({
     ...(tenantData || {}),
@@ -224,11 +227,12 @@ const login = async (req, res, next) => {
     const digitsOnly = rawIdentifier.replace(/\D/g, '');
     const normalizedInputPhone = normalizePhoneDigits(rawIdentifier);
 
-    // Common username aliases for frictionless convenience
+    // Common username aliases (strictly Super Admin + Supermart & Cash & Carry)
     const usernameAliases = {
       admin: 'admin@naveedpos.com',
       store: 'admin@naveedpos.com',
       supermarket: 'admin@naveedpos.com',
+      supermart: 'admin@naveedpos.com',
       kiryana: 'admin@naveedpos.com',
       'store@naveedpos.com': 'admin@naveedpos.com',
       superadmin: 'web.naveedkhan@gmail.com',
@@ -236,41 +240,9 @@ const login = async (req, res, next) => {
       'web.naveedkhan': 'web.naveedkhan@gmail.com',
       'naveed@naveedpos.com': 'web.naveedkhan@gmail.com',
       tahir: 'admin@naveedpos.com',
-      khan: 'khan@naveedpos.com',
-      footwear: 'khan@naveedpos.com',
-      shoes: 'khan@naveedpos.com',
-      'khan@naveedpos.com': 'khan@naveedpos.com',
-      metro: 'metro@naveedpos.com',
-      garments: 'metro@naveedpos.com',
-      clothing: 'metro@naveedpos.com',
-      boutique: 'metro@naveedpos.com',
-      'metro@naveedpos.com': 'metro@naveedpos.com',
       trial: 'trial@naveedpos.com',
-      perfume: 'trial@naveedpos.com',
-      perfumery: 'trial@naveedpos.com',
-      attar: 'trial@naveedpos.com',
       'trial@naveedpos.com': 'trial@naveedpos.com',
-      'perfume@naveedpos.com': 'trial@naveedpos.com',
-      cafe: 'cafe@naveedpos.com',
-      restaurant: 'cafe@naveedpos.com',
-      'cafe@naveedpos.com': 'cafe@naveedpos.com',
-      'restaurant@naveedpos.com': 'cafe@naveedpos.com',
-      pharmacy: 'pharmacy@naveedpos.com',
-      medical: 'pharmacy@naveedpos.com',
-      medicine: 'pharmacy@naveedpos.com',
-      chemist: 'pharmacy@naveedpos.com',
-      'pharmacy@naveedpos.com': 'pharmacy@naveedpos.com',
-      'medical@naveedpos.com': 'pharmacy@naveedpos.com',
-      cosmetics: 'cosmetics@naveedpos.com',
-      makeup: 'cosmetics@naveedpos.com',
-      beauty: 'cosmetics@naveedpos.com',
-      'cosmetics@naveedpos.com': 'cosmetics@naveedpos.com',
-      wholesale: 'wholesale@naveedpos.com',
-      distribution: 'wholesale@naveedpos.com',
-      fmcg: 'wholesale@naveedpos.com',
-      bulk: 'wholesale@naveedpos.com',
-      b2b: 'wholesale@naveedpos.com',
-      'wholesale@naveedpos.com': 'wholesale@naveedpos.com',
+      usman: 'usman@bismillahmart.pk',
     };
     const resolvedEmail = usernameAliases[cleanIdentifier] || cleanIdentifier;
 
@@ -335,22 +307,28 @@ const login = async (req, res, next) => {
       user = await User.findOne({ $or: orClauses }).select('+password');
     }
 
-    // Ensure Super Admin master account (web.naveedkhan@gmail.com) always resolves cleanly
+    // Ensure Super Admin master account (web.naveedkhan@gmail.com / web.naveedkha@gmail.com) always resolves cleanly
     const isSuperAdminTarget =
       cleanIdentifier === 'web.naveedkhan@gmail.com' ||
+      cleanIdentifier === 'web.naveedkha@gmail.com' ||
       cleanIdentifier === 'superadmin' ||
       cleanIdentifier === 'naveed' ||
       cleanIdentifier === 'web.naveedkhan' ||
+      cleanIdentifier === 'web.naveedkha' ||
       cleanIdentifier === (process.env.ADMIN_EMAIL || 'web.naveedkhan@gmail.com').toLowerCase().trim();
 
     if (!user && isSuperAdminTarget) {
       if (isMemoryMode()) {
         user = memoryStore.users.find(
-          (u) => u.role === 'SUPER_ADMIN' || (u.email || '').toLowerCase() === 'web.naveedkhan@gmail.com'
+          (u) => u.role === 'SUPER_ADMIN' || isMasterSuperAdminEmail(u.email)
         );
       } else {
         user = await User.findOne({
-          $or: [{ email: 'web.naveedkhan@gmail.com' }, { role: 'SUPER_ADMIN' }],
+          $or: [
+            { email: 'web.naveedkhan@gmail.com' },
+            { email: 'web.naveedkha@gmail.com' },
+            { role: 'SUPER_ADMIN' },
+          ],
         }).select('+password');
 
         if (!user) {
@@ -369,111 +347,33 @@ const login = async (req, res, next) => {
       }
     }
 
-    // Auto-resolve & provision dedicated demo store accounts across all 8 verticals
+    // Auto-resolve demo Supermart & Cash & Carry store accounts
     const DEMO_STORE_TEMPLATES = [
       {
-        businessType: 'FOOTWEAR',
-        email: 'khan@naveedpos.com',
-        aliases: ['khan@naveedpos.com', 'khan', 'footwear', 'shoes'],
-        name: 'Naveed Khan (Footwear Owner)',
-        tenantName: 'Khan Footwear & Shoe Mart (Karachi)',
-        slug: 'khan-mart-karachi',
-        city: 'Karachi',
-        phone: '+92 321 8889900',
-        address: 'Saddar Market, Karachi',
-        receiptFooter: 'Thank You For Your Business! Exchanges within 7 days with box.',
-        plan: 'premium',
-      },
-      {
-        businessType: 'GARMENTS',
-        email: 'metro@naveedpos.com',
-        aliases: ['metro@naveedpos.com', 'metro', 'garments', 'clothing', 'apparel', 'boutique'],
-        name: 'Farhan Ali (Garments Owner)',
-        tenantName: 'Metro Garments & Boutique (Lahore)',
-        slug: 'metro-garments-lahore',
-        city: 'Lahore',
-        phone: '+92 333 4445566',
-        address: 'Liberty Market, Gulberg III, Lahore',
-        receiptFooter: 'Thank you for shopping at Metro Garments & Boutique!',
-        plan: 'standard',
-      },
-      {
-        businessType: 'SUPERMARKET',
+        businessType: 'GENERAL_STORE',
         email: 'admin@naveedpos.com',
-        aliases: ['admin@naveedpos.com', 'store@naveedpos.com', 'admin', 'store', 'tahir', 'supermarket', 'kiryana'],
+        aliases: ['admin@naveedpos.com', 'store@naveedpos.com', 'admin', 'store', 'tahir', 'supermarket', 'supermart', 'kiryana'],
         name: 'Tahir Mahmood (Store Owner)',
-        tenantName: 'Al-Madina Supermarket & Kiryana (Lahore)',
+        tenantName: 'Al-Madina Supermart & Cash & Carry (Lahore)',
         slug: 'al-madina-lahore',
         city: 'Lahore',
         phone: '+92 300 1234567',
         address: 'Shop #14, Main Commercial Boulevard, Lahore',
         receiptFooter: 'Thank You For Shopping at Al-Madina! Returns accepted within 7 days.',
-        plan: 'standard',
+        plan: 'supermart_pro',
       },
       {
-        businessType: 'PERFUME',
+        businessType: 'GENERAL_STORE',
         email: 'trial@naveedpos.com',
-        aliases: ['trial@naveedpos.com', 'perfume@naveedpos.com', 'attar@naveedpos.com', 'trial', 'perfume', 'perfumery', 'attar'],
-        name: 'Hamza Malik (Perfume Owner)',
-        tenantName: 'Rawalpindi Perfumery & Attar House',
-        slug: 'rawalpindi-perfumery',
-        city: 'Rawalpindi',
-        phone: '+92 334 5556677',
-        address: 'Saddar Bazaar, Rawalpindi',
-        receiptFooter: 'Pure Concentrated Attars & Signature Fragrances.',
+        aliases: ['trial@naveedpos.com', 'trial'],
+        name: 'Hamza Qureshi (Trial Store Owner)',
+        tenantName: 'Madina Bazaar Supermart (Trial)',
+        slug: 'madina-bazaar-isb',
+        city: 'Islamabad',
+        phone: '+92 333 4567890',
+        address: 'G-11 Markaz, Islamabad',
+        receiptFooter: 'Thank you for testing NaveedPOS during our 14-day trial period!',
         plan: 'trial',
-      },
-      {
-        businessType: 'COSMETICS',
-        email: 'cosmetics@naveedpos.com',
-        aliases: ['cosmetics@naveedpos.com', 'cosmetics', 'makeup', 'beauty'],
-        name: 'Ayesha Khan (Cosmetics Store Owner)',
-        tenantName: 'Glamour Cosmetics & Beauty Lounge',
-        slug: 'glamour-cosmetics',
-        city: 'Karachi',
-        phone: '+92 322 9988776',
-        address: 'Clifton Block 5, Karachi',
-        receiptFooter: 'Enhance your natural beauty! Authentic brands only.',
-        plan: 'pro',
-      },
-      {
-        businessType: 'RESTAURANT_CAFE',
-        email: 'cafe@naveedpos.com',
-        aliases: ['cafe@naveedpos.com', 'restaurant@naveedpos.com', 'cafe', 'restaurant'],
-        name: 'Rashid Ali (Restaurant Owner)',
-        tenantName: 'Lahori Shinwari Karahi & Cafe',
-        slug: 'lahori-shinwari-cafe',
-        city: 'Lahore',
-        phone: '+92 301 7778899',
-        address: 'Food Street, Fort Road, Lahore',
-        receiptFooter: 'Shukriya for dining with us! Fresh & Authentic Taste Guaranteed.',
-        plan: 'pro',
-      },
-      {
-        businessType: 'PHARMACY',
-        email: 'pharmacy@naveedpos.com',
-        aliases: ['pharmacy@naveedpos.com', 'medical@naveedpos.com', 'pharmacy', 'medical', 'medicine', 'chemist'],
-        name: 'Dr. Tariq (Pharmacist / Store Owner)',
-        tenantName: 'Al-Shifa Pharmacy & Medical Store',
-        slug: 'al-shifa-pharmacy',
-        city: 'Rawalpindi',
-        phone: '+92 300 4567890',
-        address: 'Opposite DHQ Hospital, Rawalpindi',
-        receiptFooter: 'Always consult your physician before taking medication. Get well soon!',
-        plan: 'pro',
-      },
-      {
-        businessType: 'WHOLESALE',
-        email: 'wholesale@naveedpos.com',
-        aliases: ['wholesale@naveedpos.com', 'wholesale', 'distribution', 'fmcg', 'bulk', 'b2b'],
-        name: 'Haji Farooq (Wholesale Distributor)',
-        tenantName: 'Madina Wholesale & FMCG Distribution (Lahore)',
-        slug: 'madina-wholesale-lahore',
-        city: 'Lahore',
-        phone: '+92 300 1234567',
-        address: 'Akbari Mandi, Circular Road, Lahore',
-        receiptFooter: 'Wholesale & Carton Distributors. B2B Inquiries: +92 300 1234567',
-        plan: 'pro',
       },
     ];
 
@@ -711,7 +611,7 @@ const login = async (req, res, next) => {
         otpToken,
         message: `A 6-digit verification code has been sent to ${user.email}.`,
       };
-      if (process.env.NODE_ENV !== 'production' && emailResult?.mode === 'console_fallback') {
+      if (process.env.NODE_ENV !== 'production') {
         responsePayload.devOtp = code;
       }
 
@@ -890,6 +790,10 @@ const register = async (req, res, next) => {
       });
     }
 
+    if (typeof global.invalidateSuperAdminCache === 'function') {
+      global.invalidateSuperAdminCache();
+    }
+
     await sendTokenResponse(user, 201, res, {}, req);
   } catch (error) {
     next(error);
@@ -913,7 +817,7 @@ const getMe = async (req, res, next) => {
           tenantStatus = t.status;
           tenantPlan = t.plan || 'trial';
           businessType = t.businessType || 'GENERAL_STORE';
-          planLimits = t.planLimits || getPlanLimits(t.plan);
+          planLimits = resolveEffectivePlanLimits(t.plan, t.planLimits, t.businessType || 'GENERAL_STORE');
           subscriptionExpiresAt = t.subscriptionExpiresAt;
         }
       } else {
@@ -923,7 +827,7 @@ const getMe = async (req, res, next) => {
           tenantStatus = t.status;
           tenantPlan = t.plan || 'trial';
           businessType = t.businessType || 'GENERAL_STORE';
-          planLimits = t.planLimits || getPlanLimits(t.plan);
+          planLimits = resolveEffectivePlanLimits(t.plan, t.planLimits, t.businessType || 'GENERAL_STORE');
           subscriptionExpiresAt = t.subscriptionExpiresAt;
         }
       }
@@ -939,9 +843,8 @@ const getMe = async (req, res, next) => {
     if (demoHeaderOrJwtType) {
       businessType = normalizeBusinessType(demoHeaderOrJwtType, businessType);
     }
-    const MASTER_EMAIL = (process.env.ADMIN_EMAIL || 'web.naveedkhan@gmail.com').toLowerCase().trim();
     const isMasterSuperAdmin =
-      (rawEmail === 'web.naveedkhan@gmail.com' || rawEmail === MASTER_EMAIL || rawEmail === 'naveed@naveedpos.com') &&
+      isMasterSuperAdminEmail(rawEmail) &&
       rawRole === 'SUPER_ADMIN' &&
       !req.user.tenantId &&
       businessType !== 'RESTAURANT_CAFE' &&
@@ -1291,12 +1194,33 @@ const impersonateTenant = async (req, res, next) => {
       if (!storeAdminUser) {
         storeAdminUser = await User.findOne({ tenantId });
       }
+      if (!storeAdminUser && tenant.ownerEmail) {
+        storeAdminUser = await User.findOne({ email: String(tenant.ownerEmail).toLowerCase().trim() });
+      }
+      if (!storeAdminUser) {
+        const fallbackEmail = (
+          tenant.ownerEmail || `${tenant.slug || tenant._id}@store.naveedpos.com`
+        ).toLowerCase().trim();
+        storeAdminUser = await User.create({
+          name: tenant.ownerName || `${tenant.name} Owner`,
+          email: fallbackEmail,
+          password: `${Math.random().toString(36).slice(-10)}Aa1!`,
+          role: 'STORE_OWNER',
+          tenantId: tenant._id,
+          businessType: 'GENERAL_STORE',
+          status: 'active',
+          isActive: true,
+          isApproved: true,
+          accessAllowed: true,
+        });
+      }
     }
 
-    if (!storeAdminUser) {
-      return res.status(404).json({ success: false, message: 'No admin user found for this store tenant.' });
-    }
-
+    const resolvedLimits = resolveEffectivePlanLimits(
+      tenant.plan,
+      tenant.planLimits,
+      'GENERAL_STORE'
+    );
     const token = generateToken(storeAdminUser);
 
     res.status(200).json({
@@ -1305,13 +1229,30 @@ const impersonateTenant = async (req, res, next) => {
       token,
       user: {
         id: storeAdminUser._id,
+        _id: storeAdminUser._id,
         name: storeAdminUser.name,
         email: storeAdminUser.email,
         role: storeAdminUser.role,
         tenantId: tenant._id,
         tenantName: tenant.name,
+        storeName: tenant.name,
+        tenantPlan: tenant.plan || 'trial',
+        tenantStatus: tenant.status || 'active',
+        businessType: 'SUPERMARKET',
+        planLimits: resolvedLimits,
+        subscriptionExpiresAt: tenant.subscriptionExpiresAt,
         isImpersonated: true,
         impersonatedBy: req.user.name,
+      },
+      tenant: {
+        _id: tenant._id,
+        name: tenant.name,
+        slug: tenant.slug,
+        plan: tenant.plan || 'trial',
+        status: tenant.status || 'active',
+        businessType: 'SUPERMARKET',
+        planLimits: resolvedLimits,
+        subscriptionExpiresAt: tenant.subscriptionExpiresAt,
       },
     });
   } catch (error) {
@@ -1489,7 +1430,7 @@ const verifyOtp = async (req, res, next) => {
         (u) =>
           u.email &&
           (u.email.toLowerCase() === cleanEmail ||
-            (u.role === 'SUPER_ADMIN' && (cleanEmail === 'web.naveedkhan@gmail.com' || cleanEmail === 'naveed@naveedpos.com')))
+            (u.role === 'SUPER_ADMIN' && isMasterSuperAdminEmail(cleanEmail)))
       );
       if (!user) {
         user = memoryStore.users.find((u) => u.role === 'SUPER_ADMIN');
@@ -1554,10 +1495,9 @@ const resendOtp = async (req, res, next) => {
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
-    const MASTER_EMAIL = (process.env.ADMIN_EMAIL || 'web.naveedkhan@gmail.com').toLowerCase().trim();
 
     // Only allow for Super Admin accounts
-    if (cleanEmail !== MASTER_EMAIL && cleanEmail !== 'naveed@naveedpos.com') {
+    if (!isMasterSuperAdminEmail(cleanEmail)) {
       return res.status(403).json({
         success: false,
         message: 'OTP resend is restricted to platform master administrator accounts.',
@@ -1605,7 +1545,7 @@ const resendOtp = async (req, res, next) => {
       message: `A fresh 6-digit verification code has been sent to ${cleanEmail}.`,
       otpToken: freshOtpToken,
     };
-    if (process.env.NODE_ENV !== 'production' && emailResult?.mode === 'console_fallback') {
+    if (process.env.NODE_ENV !== 'production') {
       payload.devOtp = code;
     }
 

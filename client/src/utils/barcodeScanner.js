@@ -236,6 +236,7 @@ export const useBarcodeScanner = (onScan, options = {}) => {
     enabled = true,
     maxInterKeyTime = 60,
     minBarcodeLength = 3,
+    ignoreInputs = false,
   } = options;
 
   const bufferRef = useRef([]);
@@ -250,6 +251,20 @@ export const useBarcodeScanner = (onScan, options = {}) => {
   const handleKeyDown = useCallback(
     (e) => {
       if (!enabled) return;
+
+      if (ignoreInputs) {
+        const activeEl = document.activeElement;
+        const tag = activeEl?.tagName?.toUpperCase();
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          activeEl?.isContentEditable
+        ) {
+          bufferRef.current = [];
+          return;
+        }
+      }
 
       const currentTime = Date.now();
       const timeDiff = currentTime - lastKeyTimeRef.current;
@@ -300,7 +315,7 @@ export const useBarcodeScanner = (onScan, options = {}) => {
         bufferRef.current.push(e.key);
       }
     },
-    [enabled, maxInterKeyTime, minBarcodeLength]
+    [enabled, maxInterKeyTime, minBarcodeLength, ignoreInputs]
   );
 
   useEffect(() => {

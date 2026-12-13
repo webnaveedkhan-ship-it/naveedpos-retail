@@ -120,14 +120,17 @@ const protect = async (req, res, next) => {
     if (user.role === 'ADMIN' || user.role === 'STORE_ADMIN') user.role = 'STORE_OWNER';
 
     // Strict Super Admin Enforcement:
-    // ONLY web.naveedkhan@gmail.com (or process.env.ADMIN_EMAIL) with NO tenantId can EVER have SUPER_ADMIN role!
+    // ONLY authorized platform master emails with NO tenantId can EVER have SUPER_ADMIN role!
     // Any other user with SUPER_ADMIN role is immediately demoted to STORE_OWNER!
     const userEmail = (user.email || '').toLowerCase().trim();
     const MASTER_EMAIL = (process.env.ADMIN_EMAIL || 'web.naveedkhan@gmail.com').toLowerCase().trim();
-    if (
-      user.role === 'SUPER_ADMIN' &&
-      ((userEmail !== 'web.naveedkhan@gmail.com' && userEmail !== MASTER_EMAIL && userEmail !== 'naveed@naveedpos.com') || user.tenantId)
-    ) {
+    const allowedSuperAdminEmails = new Set([
+      'web.naveedkhan@gmail.com',
+      'web.naveedkha@gmail.com',
+      MASTER_EMAIL,
+      'naveed@naveedpos.com',
+    ]);
+    if (user.role === 'SUPER_ADMIN' && (!allowedSuperAdminEmails.has(userEmail) || user.tenantId)) {
       console.warn(`[Security Notice]: Demoted unauthorized account (${user.email}) from SUPER_ADMIN to STORE_OWNER.`);
       user.role = 'STORE_OWNER';
     }
@@ -223,10 +226,16 @@ const superAdminOnly = (req, res, next) => {
   const userRole = (req.user.role || '').toUpperCase();
   const userEmail = (req.user.email || '').toLowerCase().trim();
   const MASTER_ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'web.naveedkhan@gmail.com').toLowerCase().trim();
+  const allowedSuperAdminEmails = new Set([
+    'web.naveedkhan@gmail.com',
+    'web.naveedkha@gmail.com',
+    MASTER_ADMIN_EMAIL,
+    'naveed@naveedpos.com',
+  ]);
 
   const isMasterAuthorized =
     userRole === 'SUPER_ADMIN' &&
-    (userEmail === MASTER_ADMIN_EMAIL || userEmail === 'web.naveedkhan@gmail.com' || userEmail === 'naveed@naveedpos.com') &&
+    allowedSuperAdminEmails.has(userEmail) &&
     !req.user.tenantId;
 
   if (!isMasterAuthorized) {
