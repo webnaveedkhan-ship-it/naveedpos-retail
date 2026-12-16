@@ -114,9 +114,11 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     },
     {
       to: '/suppliers',
-      label: 'Wholesale & Suppliers',
+      label: 'Suppliers Khata',
       icon: Truck,
       iconColor: 'text-teal-500 dark:text-teal-400',
+      badge: 'Khata',
+      badgeColor: 'bg-teal-600 text-white',
     },
     {
       to: '/expenses',

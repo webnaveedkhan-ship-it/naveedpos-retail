@@ -164,6 +164,7 @@ const StoreLayout = () => {
     if (pathname.startsWith('/pos')) return 'POS Billing Counter';
     if (pathname.startsWith('/inventory') || pathname.startsWith('/products')) return 'Products & Inventory';
     if (pathname.startsWith('/khata')) return 'Customer Udhar (Khata)';
+    if (pathname.startsWith('/suppliers')) return 'Suppliers Khata';
     if (pathname.startsWith('/sales') || pathname.startsWith('/orders') || pathname.startsWith('/cashbook') || pathname.startsWith('/expenses'))
       return 'Sales & Expenses';
     if (pathname.startsWith('/staff') || pathname.startsWith('/users')) return 'Staff & Cashiers';
@@ -262,6 +263,12 @@ const StoreLayout = () => {
       label: 'Customer Khata',
       icon: BookOpen,
       iconColor: 'text-amber-500 dark:text-amber-400',
+    },
+    {
+      to: '/suppliers',
+      label: 'Suppliers Khata',
+      icon: Store,
+      iconColor: 'text-teal-500 dark:text-teal-400',
     },
     {
       to: '/sales',

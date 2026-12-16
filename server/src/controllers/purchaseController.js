@@ -143,11 +143,26 @@ const createPurchase = async (req, res, next) => {
         }
       }
 
-      // Update supplier balance payable
+      // Update supplier balance payable & Khata ledger
       if (supplier) {
         supplier.totalPurchases = (supplier.totalPurchases || 0) + totalAmount;
         supplier.totalPaid = (supplier.totalPaid || 0) + paid;
         supplier.balancePayable = (supplier.balancePayable || 0) + balanceDue;
+        if (!Array.isArray(supplier.transactions)) supplier.transactions = [];
+        supplier.transactions.unshift({
+          _id: `stx_${Date.now()}`,
+          type: 'BILL_ADDED',
+          amount: totalAmount,
+          paidAmount: paid,
+          balanceAfter: supplier.balancePayable,
+          invoiceNumber: newPurchase.invoiceNumber,
+          paymentMethod: paid > 0 ? paymentMethod : 'Khata / Credit',
+          items: validatedItems,
+          notes: (notes || '').trim(),
+          date: dateParsed,
+          recordedBy: req.user._id,
+          recordedByName: req.user.name || 'Store Admin',
+        });
       }
 
       return res.status(201).json({
@@ -188,10 +203,25 @@ const createPurchase = async (req, res, next) => {
       );
     }
 
-    // Update supplier accounts payable
+    // Update supplier accounts payable & Khata ledger
     supplier.totalPurchases += totalAmount;
     supplier.totalPaid += paid;
     supplier.balancePayable += balanceDue;
+    supplier.transactions = supplier.transactions || [];
+    supplier.transactions.unshift({
+      type: 'BILL_ADDED',
+      amount: totalAmount,
+      paidAmount: paid,
+      balanceAfter: supplier.balancePayable,
+      invoiceNumber: purchase.invoiceNumber,
+      paymentMethod: paid > 0 ? paymentMethod : 'Khata / Credit',
+      items: validatedItems,
+      notes: (notes || '').trim(),
+      date: dateParsed,
+      recordedBy: req.user._id,
+      recordedByName: req.user.name || 'Store Admin',
+    });
+    supplier.markModified('transactions');
     await supplier.save();
 
     res.status(201).json({

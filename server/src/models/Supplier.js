@@ -1,5 +1,67 @@
 const mongoose = require('mongoose');
 
+const supplierTransactionSchema = new mongoose.Schema(
+  {
+    type: {
+      type: String,
+      enum: ['BILL_ADDED', 'PAYMENT_MADE', 'OPENING_BALANCE'],
+      required: true,
+    },
+    amount: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    paidAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    balanceAfter: {
+      type: Number,
+      required: true,
+      default: 0,
+    },
+    invoiceNumber: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    paymentMethod: {
+      type: String,
+      trim: true,
+      default: 'Cash',
+    },
+    reference: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    items: {
+      type: Array,
+      default: [],
+    },
+    notes: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    date: {
+      type: Date,
+      default: Date.now,
+    },
+    recordedBy: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    recordedByName: {
+      type: String,
+      default: '',
+    },
+  },
+  { _id: true }
+);
+
 const supplierSchema = new mongoose.Schema(
   {
     tenantId: {
@@ -56,6 +118,10 @@ const supplierSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+    },
+    transactions: {
+      type: [supplierTransactionSchema],
+      default: [],
     },
   },
   {

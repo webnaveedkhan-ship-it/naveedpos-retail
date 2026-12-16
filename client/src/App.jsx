@@ -240,6 +240,7 @@ function App() {
               <Route path="/cashbook" element={<Navigate to="/sales?tab=expenses" replace />} />
               <Route path="/expenses" element={<Navigate to="/sales?tab=expenses" replace />} />
               <Route path="/suppliers" element={<SuppliersPage />} />
+              <Route path="/suppliers-khata" element={<SuppliersPage />} />
               <Route path="/reports" element={<ReportsPage />} />
 
               {/* Owner-Restricted Store Management Routes */}

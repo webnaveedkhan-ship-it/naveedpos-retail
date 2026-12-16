@@ -2519,33 +2519,173 @@ export const expenseService = {
 };
 
 // Supplier Endpoints
+const LOCAL_SUPPLIERS_KEY = 'naveedpos_suppliers_khata_v1';
+
+const loadLocalSuppliers = () => {
+  try {
+    const raw = localStorage.getItem(LOCAL_SUPPLIERS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+};
+
+const saveLocalSuppliers = (list) => {
+  try {
+    localStorage.setItem(LOCAL_SUPPLIERS_KEY, JSON.stringify(list || []));
+  } catch {}
+};
+
 export const supplierService = {
   getSuppliers: async (params) => {
     try {
-      return await api.get('/suppliers', { params });
+      const res = await api.get('/suppliers', { params });
+      if (res.data?.success && Array.isArray(res.data.suppliers)) {
+        saveLocalSuppliers(res.data.suppliers);
+      }
+      return res;
     } catch {
+      let list = loadLocalSuppliers();
+      if (params?.search) {
+        const q = String(params.search).toLowerCase().trim();
+        list = list.filter(
+          (s) =>
+            (s.name || '').toLowerCase().includes(q) ||
+            (s.companyName || '').toLowerCase().includes(q) ||
+            (s.phone || '').includes(q)
+        );
+      }
+      const totalPayable = list.reduce((sum, s) => sum + Number(s.balancePayable || 0), 0);
       return {
         data: {
           success: true,
-          suppliers: [
-            { _id: 'sup_1', name: 'Nestle Pakistan Distributor', phone: '0300-4455667', city: 'Lahore', balanceDue: 45000 },
-            { _id: 'sup_2', name: 'National Foods Wholesale', phone: '0321-1122334', city: 'Karachi', balanceDue: 28000 },
-          ],
+          suppliers: list,
+          totalPayable,
         },
       };
     }
   },
   createSupplier: async (supplierData) => {
     try {
-      return await api.post('/suppliers', supplierData);
-    } catch {
-      return { data: { success: true, supplier: { _id: `sup_${Date.now()}`, ...supplierData } } };
+      const res = await api.post('/suppliers', supplierData);
+      if (res.data?.supplier) {
+        const list = loadLocalSuppliers();
+        saveLocalSuppliers([res.data.supplier, ...list.filter((s) => s._id !== res.data.supplier._id)]);
+      }
+      return res;
+    } catch (err) {
+      if (err?.response) throw err;
+      const startBal = Math.max(0, Number(supplierData.balancePayable ?? supplierData.initialBalance ?? 0) || 0);
+      const created = {
+        _id: `sup_${Date.now()}`,
+        ...supplierData,
+        balancePayable: startBal,
+        totalPurchases: startBal,
+        totalPaid: 0,
+        transactions:
+          startBal > 0
+            ? [
+                {
+                  _id: `stx_${Date.now()}`,
+                  type: 'OPENING_BALANCE',
+                  amount: startBal,
+                  paidAmount: 0,
+                  balanceAfter: startBal,
+                  invoiceNumber: 'OPENING',
+                  paymentMethod: 'Khata / Credit',
+                  notes: 'Opening payable balance',
+                  date: new Date().toISOString(),
+                },
+              ]
+            : [],
+        createdAt: new Date().toISOString(),
+      };
+      const list = loadLocalSuppliers();
+      saveLocalSuppliers([created, ...list]);
+      return { data: { success: true, supplier: created } };
+    }
+  },
+  addBill: async (id, billData) => {
+    try {
+      const res = await api.post(`/suppliers/${id}/bill`, billData);
+      if (res.data?.supplier) {
+        const list = loadLocalSuppliers();
+        saveLocalSuppliers(list.map((s) => (s._id === id ? res.data.supplier : s)));
+      }
+      return res;
+    } catch (err) {
+      if (err?.response) throw err;
+      const list = loadLocalSuppliers();
+      const target = list.find((s) => s._id === id);
+      if (!target) return { data: { success: false, message: 'Supplier not found' } };
+      const total = Math.max(0, Number(billData.totalAmount || 0));
+      const paid = Math.min(total, Math.max(0, Number(billData.paidAmount || 0)));
+      const due = Math.round((total - paid) * 100) / 100;
+      target.totalPurchases = Math.round((Number(target.totalPurchases || 0) + total) * 100) / 100;
+      target.totalPaid = Math.round((Number(target.totalPaid || 0) + paid) * 100) / 100;
+      target.balancePayable = Math.round((Number(target.balancePayable || 0) + due) * 100) / 100;
+      const tx = {
+        _id: `stx_${Date.now()}`,
+        type: 'BILL_ADDED',
+        amount: total,
+        paidAmount: paid,
+        balanceAfter: target.balancePayable,
+        invoiceNumber: billData.invoiceNumber || `BILL-${Date.now().toString().slice(-6)}`,
+        paymentMethod: paid > 0 ? billData.paymentMethod || 'Cash' : 'Khata / Credit',
+        items: billData.items || [],
+        notes: billData.notes || '',
+        date: billData.invoiceDate || new Date().toISOString(),
+      };
+      target.transactions = [tx, ...(Array.isArray(target.transactions) ? target.transactions : [])];
+      saveLocalSuppliers(list);
+      return { data: { success: true, supplier: target, transaction: tx } };
     }
   },
   paySupplier: async (id, paymentData) => {
     try {
-      return await api.post(`/suppliers/${id}/pay`, paymentData);
-    } catch {
+      const res = await api.post(`/suppliers/${id}/pay`, paymentData);
+      if (res.data?.supplier) {
+        const list = loadLocalSuppliers();
+        saveLocalSuppliers(list.map((s) => (s._id === id ? res.data.supplier : s)));
+      }
+      return res;
+    } catch (err) {
+      if (err?.response) throw err;
+      const list = loadLocalSuppliers();
+      const target = list.find((s) => s._id === id);
+      if (!target) return { data: { success: false, message: 'Supplier not found' } };
+      const payAmt = Math.max(0, Number(paymentData.amount || 0));
+      target.totalPaid = Math.round((Number(target.totalPaid || 0) + payAmt) * 100) / 100;
+      target.balancePayable = Math.max(0, Math.round((Number(target.balancePayable || 0) - payAmt) * 100) / 100);
+      const tx = {
+        _id: `stx_${Date.now()}`,
+        type: 'PAYMENT_MADE',
+        amount: payAmt,
+        paidAmount: payAmt,
+        balanceAfter: target.balancePayable,
+        invoiceNumber: `PAY-${Date.now().toString().slice(-6)}`,
+        paymentMethod: paymentData.paymentMethod || 'Cash',
+        reference: paymentData.reference || '',
+        notes: paymentData.notes || `Paid via ${paymentData.paymentMethod || 'Cash'}`,
+        date: paymentData.date || new Date().toISOString(),
+      };
+      target.transactions = [tx, ...(Array.isArray(target.transactions) ? target.transactions : [])];
+      saveLocalSuppliers(list);
+      return { data: { success: true, supplier: target, transaction: tx } };
+    }
+  },
+  deleteSupplier: async (id) => {
+    try {
+      const res = await api.delete(`/suppliers/${id}`);
+      const list = loadLocalSuppliers();
+      saveLocalSuppliers(list.filter((s) => s._id !== id));
+      return res;
+    } catch (err) {
+      if (err?.response) throw err;
+      const list = loadLocalSuppliers();
+      saveLocalSuppliers(list.filter((s) => s._id !== id));
       return { data: { success: true } };
     }
   },
