@@ -113,14 +113,6 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
       badgeColor: 'bg-purple-600 text-white',
     },
     {
-      to: '/suppliers',
-      label: 'Suppliers Khata',
-      icon: Truck,
-      iconColor: 'text-teal-500 dark:text-teal-400',
-      badge: 'Khata',
-      badgeColor: 'bg-teal-600 text-white',
-    },
-    {
       to: '/expenses',
       label: 'Store Expenses',
       icon: Wallet,
@@ -135,6 +127,14 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
       iconColor: 'text-amber-500 dark:text-amber-400',
       badge: 'Udhar',
       badgeColor: 'bg-amber-500 text-white',
+    },
+    {
+      to: '/suppliers',
+      label: 'Suppliers Khata',
+      icon: Truck,
+      iconColor: 'text-teal-500 dark:text-teal-400',
+      badge: 'Khata',
+      badgeColor: 'bg-teal-600 text-white',
     },
     {
       to: '/orders',

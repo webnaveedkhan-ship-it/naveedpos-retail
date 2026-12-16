@@ -357,7 +357,7 @@ const MobileBottomNav = () => {
               </div>
               <div>
                 <div className="text-xs font-bold text-white">Suppliers Khata</div>
-                <div className="text-[10px] text-slate-400">Wholesale bills &amp; ledger</div>
+                <div className="text-[10px] text-slate-400">Payables &amp; supplier ledger</div>
               </div>
             </button>
 
